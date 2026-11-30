@@ -519,6 +519,7 @@ function dryState() {
     clip,
     frame: unroll >= 1 ? frame : null,
     focus: dryCell && unroll > 0 ? { cell: dryCell, alpha: unroll } : null,
+    onlyMarkers: DRY_REGIONS, // just the three dry-land markers
   };
 }
 
@@ -567,6 +568,7 @@ function earthState() {
     heat: heat ? move : 0,
     dim: 0.5 * a * (1 - move),
     focus: frame && antarctica && z > 0 ? { cell: antarctica, alpha: z } : null,
+    otherMarkers: 1 - z, // zooming into Antarctica: the other markers fade out
   };
 }
 
@@ -667,8 +669,15 @@ function drawEarth() {
   // Outline the square the line chart is about (Antarctica, or the chosen dry-land spot)
   if (s.focus && heat) drawFocusSquare(s.focus.cell, s.focus.alpha);
 
-  // Alert markers (slide 3 onward)
-  if (s.frame && alerts && sequence > 0) drawMarkers(s.frame);
+  // Alert markers (slide 3 onward). While zoomed into Antarctica, only its marker
+  // stays; on the dry-lands map, only the three dry-land markers.
+  if (s.frame && alerts && sequence > 0) {
+    const others = s.otherMarkers ?? 1;
+    const opacityOf = s.onlyMarkers
+      ? (i) => (s.onlyMarkers.includes(alerts[i].label) ? 1 : 0)
+      : (i) => (alerts[i].label === "Antarctica" ? 1 : others);
+    drawMarkers(s.frame, ectx, projection, markerDrop, opacityOf);
+  }
 
   // Edge: a bright rim on the globe, a faint frame around the flat map
   if (!s.frame) {
