@@ -9,43 +9,490 @@
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <header class="hero">
-    <div class="hero-inner">
-      <p class="eyebrow">DSC 106 · Final Project</p>
-      <h1>Two Climate Futures</h1>
-      <p class="subtitle">Mapping the warming gap between a low and high-emissions world by 2100</p>
-      <p class="byline">Don Le · Raynard Taneka · Ethan Lam</p>
-    </div>
-    <div class="hero-band" aria-hidden="true"></div>
-  </header>
+  <!--
+    Story layout: each <section class="slide"> is one full-screen stop,
+    shown in document order. Scrolling down moves the current one up and
+    brings in the next. Add data-advance-on-click to a slide to let a click
+    anywhere on it move to the next one.
 
-  <main>
-    <!-- The old question and the intro to the viz 
-    <section class="section narrow">
-      <h2>The question</h2>
-      <p class="lead">
-        How much more warming does a high-emissions future produce than a
-        low-emissions future, and where is the difference largest?
-      </p>
+    The Earth is not inside any slide: it is one shared canvas that main.js
+    moves between slides (centered on the title, then onto the right side
+    of slide 2, where it unrolls into the heatmap).
+  -->
+
+  <!-- Shared background behind every slide: stars -->
+  <canvas class="space" aria-hidden="true"></canvas>
+
+  <!-- Shared Earth: spins on the title, becomes the heatmap on slide 2 -->
+  <canvas class="earth" aria-hidden="true"></canvas>
+
+  <div class="story" id="story">
+
+    <!-- SLIDE 1: Title -->
+    <section class="slide slide-title" id="slide-1" data-advance-on-click data-leave="fade" aria-label="Two Climate Futures">
+      <div class="title-scrim" aria-hidden="true"></div>
+
+      <div class="title-inner">
+        <p class="eyebrow">DSC 106 · Final Project</p>
+        <h1>Two Climate Futures</h1>
+        <div class="title-band" aria-hidden="true"></div>
+        <p class="subtitle">Mapping the warming gap between a low and high-emissions world by 2100</p>
+        <p class="byline">Don Le · Raynard Taneka · Ethan Lam</p>
+      </div>
+
+      <button class="scroll-hint" type="button">
+        <span class="hint-inner">
+          <span>Scroll down to begin</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </span>
+      </button>
     </section>
 
-    <section class="section">
-      <div class="narrow section-intro">
-        <h2>Pick a place</h2>
-        <p>
-          The map compares the projected warming gap near the end of the century.
-          Choose one of the locations or click a map square to see how the three
-          emissions scenarios change over time.
+    <!-- SLIDE 1, second part: the title changes into the question, over the same spinning Earth.
+         SSP1-2.6 and SSP5-8.5 are officially nicknamed "the Green Road" and
+         "Fossil-fueled Development", hence green vs fossil-fueled. -->
+    <section class="slide slide-title slide-question" id="slide-question" data-advance-on-click data-leave="fade" aria-label="The question">
+      <div class="title-scrim" aria-hidden="true"></div>
+
+      <div class="title-inner">
+        <p class="eyebrow">Two roads to 2100</p>
+        <h1>How much hotter is a <span class="fossil">fossil-fueled</span> future than a <span class="green">green</span> one?</h1>
+        <div class="title-band" aria-hidden="true"></div>
+        <p class="subtitle">
+          We compare two climate worlds: a green one where the world cuts emissions fast
+          (SSP1-2.6), and a fossil-fueled one where emissions climbs (SSP5-8.5).
         </p>
       </div>
-    -->
-      <iframe
-        id="prototype-frame"
-        class="prototype-frame"
-        src="pick-a-place-model/test.html"
-        title="Interactive map and chart comparing projected warming scenarios"
-      ></iframe>
     </section>
+
+    <!-- SLIDE 1, third part: how we'll answer the question. Leads into the jump to 2090. -->
+    <section class="slide slide-title slide-question" id="slide-compare" data-advance-on-click data-leave="fade" aria-label="Comparing the two futures">
+      <div class="title-scrim" aria-hidden="true"></div>
+
+      <div class="title-inner">
+        <p class="eyebrow">Let's find out</p>
+        <h1>Same starting line, two different roads. Let's compare.</h1>
+        <div class="title-band" aria-hidden="true"></div>
+        <p class="subtitle">
+          Our baseline is the 2015–2024 temperature average. We follow the
+          <span class="green">green</span> road and the <span class="fossil">high-emissions</span> one
+          to the end of the century, then compare their temperatures place by place.
+        </p>
+      </div>
+    </section>
+
+    <!-- TRANSITION: the jump forward in time -->
+    <section class="slide slide-circa" id="slide-circa" data-advance-on-click aria-label="Circa 2090">
+      <div class="circa-inner">
+        <h2>Circa 2090</h2>
+        <div class="title-band" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: The heatmap. The map itself is drawn on the shared Earth canvas,
+         into the space held by .map-slot. -->
+    <section class="slide slide-heat" id="slide-2" data-leave="text" aria-label="The Earth is Burning">
+      <div class="heat-layout">
+        <div class="heat-text">
+          <h2>The Earth is <em class="burning">Burning</em></h2>
+          <p class="heat-question">But why should we care?</p>
+          <p class="heat-caption">
+            Almost every part of the planet is warmer in 2091–2100 than it was in 2015–2024. 
+            Global warming in our <span class="green">green world</span> is <strong class="green">+0.9°C</strong>,
+            while in our <span class="fossil">fossil-fueled world</span> it is <strong class="fossil">+3.3°C</strong>.
+            Colors here represent the difference between these two futures: <span class="redder">the redder the color, the larger the gap</span>.
+          </p>
+        </div>
+
+        <figure class="heat-figure"
+          role="img"
+          aria-label="World map of extra warming by 2091–2100 in a fossil-fueled, high-emissions future (SSP5-8.5) compared with a green, low-emissions one (SSP1-2.6). Most of the world is red, meaning warmer; the largest gaps are near the poles, and a small patch of the North Atlantic is blue.">
+          <div class="map-slot"></div>
+          <figcaption class="heat-legend">
+            <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: Same map, held still; only the text on the left changes.
+         It repeats slide 2's layout so the map's spot (and legend) line up exactly.
+         It fades out as a whole (legend included) because on slide 4 the map moves. -->
+    <section class="slide slide-heat slide-statement" id="slide-3" data-enter="fade" data-leave="fade" aria-label="The effects of global warming are not linear">
+      <div class="heat-layout">
+        <div class="heat-text">
+          <h2>The effects of global warming are not linear.</h2>
+        </div>
+
+        <figure class="heat-figure"
+          role="img"
+          aria-label="The same world map of extra warming by 2091–2100 in a fossil-fueled future compared with a green one.">
+          <div class="map-slot"></div>
+          <figcaption class="heat-legend">
+            <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: Antarctica close-up. The line chart takes the big spot on the right;
+         the map shrinks into the smaller .map-slot on the left, zoomed into Antarctica.
+         Scrolling here moves and zooms the shared map; the chart is drawn by main.js. -->
+    <section class="slide slide-heat slide-antarctica" id="slide-4" data-enter="fade" aria-label="Antarctica up close">
+      <div class="heat-layout">
+        <div class="heat-text">
+          <p class="eyebrow">Zooming in · Antarctica, 77°S 16°E</p>
+          <h2>Here, the two roads end up 7&nbsp;°C apart</h2>
+          <p class="heat-caption">
+            Until the 2040s, both futures warm about the same. Then they split: the
+            <span class="green">green</span> road hovers between +1 and +2°C and ends at
+            <strong class="green">+1.2°C</strong> by 2091–2100, while the <span class="fossil">fossil-fueled</span>
+            one keeps climbing to <strong class="fossil">+8.3°C</strong>.
+            <strong class="redder">That's a 6.7× gap!</strong>
+          </p>
+
+          <figure class="heat-figure"
+            role="img"
+            aria-label="The world map of extra warming, zoomed into Antarctica, with its largest-gap square outlined.">
+            <div class="map-slot"></div>
+            <figcaption class="heat-legend"></figcaption>
+          </figure>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-box" data-chart="antarctica" role="img"
+            aria-label="Line chart of warming from 2020 to 2100 at Antarctica's marked square, 77°S 16°E, under three scenarios. The green and fossil-fueled lines stay close until the 2040s, then separate: green stays near 1°C while fossil-fueled rises to about 8°C. Dashed lines show the global averages."></div>
+          <div class="chart-legend"></div>
+          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6), for one 2.5° × 2° grid square. Warming is measured from the 2015–2024 average.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: Fun fact, the ice-albedo feedback. The picture on the right is drawn
+         by main.js; its slider melts the ice. Based on the Antarctica science note in
+         Pick a Place (IPCC AR6 WG1, Ch. 4) and NSIDC's albedo figures. -->
+    <section class="slide slide-fact" id="slide-5" aria-label="Fun fact: the ice-albedo feedback">
+      <div class="fact-layout">
+        <div class="fact-text">
+          <p class="eyebrow">Fun fact · Why Antarctica?</p>
+          <h2>Ice is Earth's mirror. <em class="burning">Melt it</em>, and the warming feeds itself.</h2>
+          <p class="fact-caption">
+            Snow-covered sea ice reflects up to about <strong>90%</strong> of the sunlight that hits it.
+            Open ocean reflects only about <strong>6%</strong> and absorbs the rest as heat.
+            So when polar ice shrinks, the darker surface underneath absorbs more energy,
+            which melts more ice. Scientists call this the <strong>ice-albedo feedback</strong>.
+          </p>
+
+          <ol class="feedback-loop" aria-label="The ice-albedo feedback loop">
+            <li><span>1</span>The air and ocean warm</li>
+            <li><span>2</span>Snow and ice melt</li>
+            <li><span>3</span>Darker ocean and land are uncovered</li>
+            <li><span>4</span>They absorb more sunlight, so it warms more</li>
+          </ol>
+
+          <p class="fact-note">
+            It's not the only factor: around Antarctica, how the Southern Ocean takes up and
+            moves heat also shapes where and how fast this happens.
+            Sources: <a href="https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-4/" target="_blank" rel="noopener">IPCC AR6, Ch. 4</a>,
+            <a href="https://nsidc.org/learn/parts-cryosphere/sea-ice/science-sea-ice" target="_blank" rel="noopener">NSIDC</a>.
+          </p>
+        </div>
+
+        <figure class="albedo-figure">
+          <svg class="albedo-svg" viewBox="0 0 600 400" role="img"
+            aria-label="Illustration: sunlight hitting ice bounces back to space, while sunlight hitting open ocean is absorbed as heat. As the ice shrinks, more sunlight is absorbed."></svg>
+          <div class="albedo-readout"></div>
+          <label class="albedo-control">
+            <span>Ice melted</span>
+            <input type="range" class="albedo-slider" min="0" max="100" value="0" step="1" />
+            <output class="albedo-value">0%</output>
+          </label>
+          <figcaption class="albedo-caption">
+            Drag to melt the ice. snow-covered ice reflects ~90% of sunlight, open ocean ~6%. Simplified illustration.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: So what? A plain summary that widens from Antarctica to both poles and
+         asks the reader to think about the animals living there. Numbers come from our own
+         data: the Antarctica and Canadian Arctic markers' squares, 2091–2100. -->
+    <section class="slide slide-sowhat" id="slide-6" aria-label="So what?">
+      <div class="fact-layout">
+        <div class="fact-text">
+          <h2 class="sowhat-title">So what?</h2>
+          <p class="sowhat-lead">
+            No one lives at the poles, but they're home to a lot of wildlife.
+          </p>
+          <p class="sowhat-body">
+            At the hottest spots we marked at each pole, our <span class="green">green road</span>
+            warms them <strong class="green">+1.2 to +2.8°C</strong> by the 2090s. The
+            <span class="fossil">fossil-fueled road</span> warms both by more than
+            <strong class="fossil">+8°C</strong>.
+            Every extra degree means less of the ice that life there is built around.
+          </p>
+          <p class="sowhat-question">
+            When the ice goes, <em class="burning">where do they go?</em>
+          </p>
+        </div>
+
+        <ul class="animal-list" aria-label="Animals that depend on the ice at the poles">
+          <li class="animal"><span class="animal-icon" aria-hidden="true">🐧</span>
+            <div><strong>Penguins</strong><span class="animal-where">Antarctica</span>
+              <p>raise their chicks on the ice</p></div></li>
+          <li class="animal"><span class="animal-icon" aria-hidden="true">🦭</span>
+            <div><strong>Seals</strong><span class="animal-where">Both poles</span>
+              <p>rest and give birth on the ice</p></div></li>
+          <li class="animal"><span class="animal-icon" aria-hidden="true">🐻‍❄️</span>
+            <div><strong>Polar bears</strong><span class="animal-where">Arctic</span>
+              <p>hunt seals from the sea ice</p></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: Dry lands. The globe comes back: it rises in, turns to face Africa and
+         Arabia, and unrolls into the small map spot (.map-slot-dry), cropped onto the region.
+         Same layout as the Antarctica slide. The chart and buttons are run by main.js.
+         The "why" is on the next slide. -->
+    <section class="slide slide-heat slide-antarctica slide-dry" id="slide-7" data-enter="fade" aria-label="Dry lands">
+      <div class="heat-layout">
+        <div class="heat-text">
+          <p class="eyebrow">Zooming in · Africa and Arabia</p>
+          <h2>In dry lands, the gap is about <em class="burning">twice</em> the global one</h2>
+          <p class="heat-caption">
+            At the hottest spots we marked in NW Africa, Saudi Arabia and South Africa, the
+            <span class="fossil">fossil-fueled road</span> ends up <strong class="fossil">+4.7 to +4.9°C</strong>
+            warmer than the <span class="green">green road</span>. Worldwide, the gap is +2.4°C.
+          </p>
+
+          <figure class="heat-figure"
+            role="img"
+            aria-label="The world map of extra warming, cropped onto Africa and Arabia, with the dry-land markers and the chosen square outlined.">
+            <div class="map-slot map-slot-dry"></div>
+            <figcaption class="heat-legend"></figcaption>
+          </figure>
+        </div>
+
+        <div class="chart-panel">
+          <div class="region-picker" role="group" aria-label="Choose which place the chart shows">
+            <button type="button" data-region="NW Africa" aria-pressed="true">NW Africa <span class="region-gap"></span></button>
+            <button type="button" data-region="Saudi Arabia" aria-pressed="false">Saudi Arabia <span class="region-gap"></span></button>
+            <button type="button" data-region="South Africa" aria-pressed="false">South Africa <span class="region-gap"></span></button>
+          </div>
+          <div class="chart-box" data-chart="dry" role="img"
+            aria-label="Line chart of warming from 2020 to 2100 at the chosen dry-land square under three scenarios, with the global averages dashed."></div>
+          <div class="chart-legend"></div>
+          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6), for one 2.5° × 2° grid square. Warming is measured from the 2015–2024 average.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: Why dry land warms more. Text is the "Why can dry land warm more?" science
+         note from Pick a Place (DRYLAND_NOTE), with its source. The picture is a simple
+         illustration (no numbers): wet ground loses heat to evaporation, dry ground keeps it. -->
+    <section class="slide slide-fact slide-why" id="slide-8" aria-label="Why can dry land warm more?">
+      <div class="fact-layout">
+        <div class="fact-text">
+          <p class="eyebrow">The science · Dry lands</p>
+          <h2>Why can dry land <em class="burning">warm more?</em></h2>
+          <p class="fact-caption">
+            Land heats faster than the ocean, and dry ground has less water available for
+            <strong>evaporative cooling</strong>. That leaves more energy to heat the surface and air.
+          </p>
+          <p class="fact-caption">
+            Higher evaporative demand and declining soil moisture can strengthen this effect in
+            dry regions, so the <span class="fossil">fossil-fueled</span> and
+            <span class="green">green</span> futures separate more.
+          </p>
+
+          <p class="fact-note">
+            <a href="https://www.ipcc.ch/report/ar6/wg2/chapter/ccp3/" target="_blank" rel="noopener">IPCC
+            AR6 Working Group II, Cross-Chapter Paper 3: Deserts, Semiarid Areas and Desertification</a>.
+          </p>
+        </div>
+
+        <figure class="dry-figure">
+          <svg class="dry-svg" viewBox="0 0 600 380" role="img"
+            aria-label="Illustration: on wet ground, water evaporates and carries heat away, so the thermometer stays lower. On dry ground there is little water to evaporate, so the heat stays and the thermometer is higher.">
+            <defs>
+              <linearGradient id="dry-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#060b1a" />
+                <stop offset="1" stop-color="#16284d" />
+              </linearGradient>
+              <radialGradient id="dry-sun">
+                <stop offset="0" stop-color="#fff6d0" />
+                <stop offset="0.35" stop-color="#ffd36b" />
+                <stop offset="1" stop-color="#ffb347" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- Wet ground -->
+            <g>
+              <rect width="290" height="380" rx="10" fill="url(#dry-sky)" />
+              <circle cx="48" cy="58" r="50" fill="url(#dry-sun)" />
+              <circle cx="48" cy="58" r="17" fill="#ffd36b" />
+              <text class="panel-title" x="150" y="34" text-anchor="middle">Wet ground</text>
+              <line class="sunray" x1="62" y1="74" x2="105" y2="284" />
+              <line class="sunray" x1="66" y1="70" x2="165" y2="284" />
+              <line class="sunray" x1="70" y1="66" x2="220" y2="284" />
+              <path class="vapor" d="M88,282 q-7,-12 0,-24 t0,-24 t0,-24" />
+              <path class="vapor" d="M135,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-0.7s" />
+              <path class="vapor" d="M182,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-1.4s" />
+              <path class="vapor" d="M226,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-2.1s" />
+              <text class="panel-note" x="150" y="150" text-anchor="middle">Water evaporates and</text>
+              <text class="panel-note" x="150" y="167" text-anchor="middle">carries heat away</text>
+              <path d="M0,288 H290 V370 a10,10 0 0 1 -10,10 H10 a10,10 0 0 1 -10,-10 Z" fill="#33452a" />
+              <ellipse cx="70" cy="312" rx="28" ry="6" fill="#3b86c9" opacity="0.85" />
+              <ellipse cx="170" cy="330" rx="38" ry="7" fill="#3b86c9" opacity="0.85" />
+              <ellipse cx="235" cy="306" rx="20" ry="5" fill="#3b86c9" opacity="0.85" />
+              <g class="thermo">
+                <rect x="257" y="110" width="16" height="128" rx="8" />
+                <circle cx="265" cy="250" r="12" />
+                <rect class="thermo-fill" x="261" y="195" width="8" height="55" rx="4" fill="#ffc24a" />
+                <circle class="thermo-fill" cx="265" cy="250" r="8" fill="#ffc24a" />
+              </g>
+            </g>
+
+            <!-- Dry ground -->
+            <g transform="translate(310, 0)">
+              <rect width="290" height="380" rx="10" fill="url(#dry-sky)" />
+              <circle cx="48" cy="58" r="50" fill="url(#dry-sun)" />
+              <circle cx="48" cy="58" r="17" fill="#ffd36b" />
+              <text class="panel-title" x="150" y="34" text-anchor="middle">Dry ground</text>
+              <line class="sunray" x1="62" y1="74" x2="105" y2="284" />
+              <line class="sunray" x1="66" y1="70" x2="165" y2="284" />
+              <line class="sunray" x1="70" y1="66" x2="220" y2="284" />
+              <path class="haze" d="M95,282 q8,-14 0,-28 t0,-28" />
+              <path class="haze" d="M145,282 q8,-14 0,-28 t0,-28" style="animation-delay:-0.8s" />
+              <path class="haze" d="M195,282 q8,-14 0,-28 t0,-28" style="animation-delay:-1.6s" />
+              <text class="panel-note" x="150" y="150" text-anchor="middle">Little water to evaporate,</text>
+              <text class="panel-note" x="150" y="167" text-anchor="middle">so the heat stays</text>
+              <path d="M0,288 H290 V370 a10,10 0 0 1 -10,10 H10 a10,10 0 0 1 -10,-10 Z" fill="#b0814a" />
+              <path d="M30,300 l18,14 l-6,16 l20,12 M120,296 l-10,18 l16,10 l-4,20 M200,302 l14,12 l-12,14 l18,16 M250,300 l-8,20"
+                fill="none" stroke="#7a5530" stroke-width="2" stroke-linecap="round" />
+              <g class="thermo">
+                <rect x="257" y="110" width="16" height="128" rx="8" />
+                <circle cx="265" cy="250" r="12" />
+                <rect class="thermo-fill" x="261" y="122" width="8" height="128" rx="4" fill="#ff4a3d" />
+                <circle class="thermo-fill" cx="265" cy="250" r="8" fill="#ff4a3d" />
+              </g>
+            </g>
+          </svg>
+          <figcaption class="albedo-caption">Simplified illustration of evaporative cooling.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: So what? for the dry lands: unlike the poles, people live here.
+         Short on purpose; no citations. Reuses the slide 6 styles (cards slide in). -->
+    <section class="slide slide-sowhat slide-sowhat-people" id="slide-9" aria-label="So what? People live here">
+      <div class="fact-layout">
+        <div class="fact-text">
+          <h2 class="sowhat-title">So what?</h2>
+          <p class="sowhat-lead">
+            Unlike the poles, these dry lands are home to millions of people.
+          </p>
+          <p class="sowhat-body">
+            Many of them live in lower-income countries, with less money for cooling, water
+            and farming that can stand the heat. On the <span class="fossil">fossil-fueled road</span>,
+            they face about twice the world's extra warming.
+          </p>
+          <p class="sowhat-question">
+            Who pays <em class="burning">for the heat?</em>
+          </p>
+        </div>
+
+        <ul class="animal-list" aria-label="How extra heat affects people in dry lands">
+          <li class="animal"><span class="animal-icon" aria-hidden="true">💧</span>
+            <div><strong>Water</strong><p>less to go around for drinking and crops</p></div></li>
+          <li class="animal"><span class="animal-icon" aria-hidden="true">🌾</span>
+            <div><strong>Food</strong><p>harder to grow in hotter, drier soil</p></div></li>
+          <li class="animal"><span class="animal-icon" aria-hidden="true">🌡️</span>
+            <div><strong>Health</strong><p>more days too hot to work or sleep safely</p></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- LAST SLIDE: explore the map yourself. Built into this page: main.js draws the map
+         (with the same data, colors and markers as the story) and reuses the story's line
+         chart, tooltip and science notes. -->
+    <section class="slide slide-explore" id="slide-explore" aria-label="Explore it yourself">
+      <div class="explore-layout">
+        <header class="explore-head">
+          <div>
+            <p class="eyebrow">Your turn</p>
+            <h2>Explore both futures yourself</h2>
+          </div>
+          <p class="explore-intro">
+            Click a spot, or use <em>Jump to</em>, to see how it warms on the
+            <span class="green">green</span> and <span class="fossil">fossil-fueled</span> roads.
+            Drag on the map to trace a region (up to two) and compare them.
+            Scroll to zoom, Shift+drag to move, Esc to zoom out.
+          </p>
+        </header>
+
+        <div class="explore-grid">
+          <div class="explore-left">
+            <figure class="explore-card explore-map-card"
+              aria-label="World map of extra warming by 2091–2100, fossil-fueled minus green future. Click a square to see its warming over time.">
+              <div class="explore-map">
+                <canvas class="explore-canvas"></canvas>
+                <button type="button" class="explore-reset" hidden>Reset zoom (Esc)</button>
+              </div>
+              <figcaption class="explore-map-foot">
+                <div class="heat-legend"></div>
+                <label class="explore-toggle">
+                  <input type="checkbox" class="explore-show-alerts" checked />
+                  Show alert markers
+                </label>
+                <div class="explore-region-tools" hidden>
+                  <span class="explore-region-badge"></span>
+                  <button type="button" class="explore-clear-btn">Clear selected regions</button>
+                </div>
+              </figcaption>
+            </figure>
+
+            <aside class="explore-note" aria-live="polite">
+              <h3></h3>
+              <p></p>
+              <a target="_blank" rel="noopener"></a>
+            </aside>
+          </div>
+
+          <div class="explore-card explore-right">
+            <div class="explore-right-head">
+              <div>
+                <h3 class="explore-place">San Diego</h3>
+                <p class="explore-meta"></p>
+              </div>
+              <label class="explore-picker">
+                <span>Jump to</span>
+                <select class="explore-select"></select>
+              </label>
+            </div>
+            <div class="chart-box" data-chart="explore" role="img"
+              aria-label="Line chart of warming from 2020 to 2100 at the chosen place under three scenarios, with the global averages dashed."></div>
+            <div class="chart-legend"></div>
+            <!-- Filled in by main.js: one place's numbers, or the traced regions side by side -->
+            <div class="explore-stats" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Invisible scroll space: one screen-height per slide, filled in by main.js -->
+  <div class="scroll-track" aria-hidden="true"></div>
+
+  <!-- Tooltip for the heatmap on slide 2, filled in by main.js -->
+  <div class="map-tooltip" aria-hidden="true"></div>
+
+  <!--
+    Previous page content, kept so it can be moved into upcoming slides.
+    A <template> is never rendered, so none of this shows on the page.
+  -->
+  <template id="archived-content">
 
     <section class="section narrow takeaway">
       <h2>What stands out</h2>
@@ -62,29 +509,28 @@
       <h3>What have we done so far?</h3>
       <p>
         We narrowed the project scope to focus on one question about how the warming gap
-        changes/varies across locations. We then prepared the data for the prototype by 
-        converting the temperature, averaging yearly values, and calculates the warming since 
-        2015-2024. This was done for the low, middle, and high emission scenarios. 
+        changes/varies across locations. We then prepared the data for the prototype by
+        converting the temperature, averaging yearly values, and calculates the warming since
+        2015-2024. This was done for the low, middle, and high emission scenarios.
         We then built the visualization using an interactive world map that has a tooltip,
-        clickable location selection, markers for specific locations, and labels. 
-        We also added a legend, a dropdown for specific locations, and a line chart that 
-        updates based on which location is selected, allowing for closer examination over time. 
+        clickable location selection, markers for specific locations, and labels.
+        We also added a legend, a dropdown for specific locations, and a line chart that
+        updates based on which location is selected, allowing for closer examination over time.
         We supplemented the line plot with details about the change in temperature, type of scenario,
         and a comprehensive legend.
       </p>
 
       <h3>What will be the most challenging part to design, and why?</h3>
       <p>
-
-        The most challenging part to design will be a comparison between two locations that the 
-        viewer can choose. This is difficult because using two comparison plots at the side would make the 
-        page cluttered and putting it at the bottom would make it difficult for the user to switch 
+        The most challenging part to design will be a comparison between two locations that the
+        viewer can choose. This is difficult because using two comparison plots at the side would make the
+        page cluttered and putting it at the bottom would make it difficult for the user to switch
         between the top and bottom visualizations. However a comparison on a single plot would also be difficult,
         as the existing line plot already has three scenario lines, a shaded gap,
         and reference lines.
         We also need to decide which details would make the comparison meaningful. Another challenge
         with the location comparison is how to show the two selections on the map, how to deselect one another,
-        and how the line plot below will change along with the selection.  
+        and how the line plot below will change along with the selection.
       </p>
     </section>
 
@@ -97,11 +543,5 @@
         range of uncertainty across all climate models.
       </p>
     </section>
-  </main>
-
-  <footer class="site-footer">
-    <p>DSC 106 final project · Don Le, Raynard Taneka, Ethan Lam</p>
-    <p>Data: CMIP6 NASA GISS-E2-1-G</p>
-  </footer>
 </body>
 </html>

@@ -10,22 +10,41 @@
   --mid: #c08a1e;
   --warm: #c53030;
 
+  --space: #03060d;
+  --on-dark: #f4f6fa;
+  --on-dark-muted: #b4bfcd;
+
   --serif: Georgia, "Times New Roman", serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --max-width: 760px;
   --page-width: 1180px;
+
 }
 
 * { box-sizing: border-box; }
 
+html {
+  /* Each scroll settles on a whole slide. */
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar { display: none; }
+
+body { margin: 0; }
+
 body {
-  margin: 0;
   font-family: var(--sans);
   font-size: 1.0625rem;
   line-height: 1.65;
-  color: var(--text);
-  background: var(--bg);
+  color: var(--on-dark);
+  /* Deep space with a faint glow of nebula */
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 20%, rgba(70, 60, 140, 0.18), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 85% 80%, rgba(30, 90, 140, 0.16), transparent 70%),
+    var(--space);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -35,14 +54,9 @@ h1, h2 {
   line-height: 1.2;
 }
 
-.hero {
-  text-align: center;
-  padding: 5rem 1.25rem 0;
-}
-
-.hero-inner {
+.narrow {
   max-width: var(--max-width);
-  margin: 0 auto 3rem;
+  margin-inline: auto;
 }
 
 .eyebrow {
@@ -54,69 +68,1263 @@ h1, h2 {
   color: var(--muted);
 }
 
-.hero h1 {
+/* ---------- Slide engine ---------- */
+
+/* Layers, back to front: stars, the shared Earth, then the slides.
+   Everything stays pinned to the screen; main.js moves it as the page
+   scrolls, so the motion follows the reader's scroll exactly. */
+.space,
+.earth {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.space { z-index: 0; }
+.earth { z-index: 1; }
+
+.story {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.slide:not(.is-active) { pointer-events: none; }
+
+/* Gives the page its scroll length: one screen per slide. */
+.scroll-track > div {
+  height: 100vh;
+  scroll-snap-align: start;
+}
+
+/* ---------- Slide 1: Title ---------- */
+
+.slide-title {
+  color: var(--on-dark);
+  cursor: pointer;
+  text-align: center;
+}
+
+.title-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 55% 45% at 50% 50%,
+    rgba(3, 6, 13, 0.62) 0%,
+    rgba(3, 6, 13, 0.28) 55%,
+    rgba(3, 6, 13, 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* --out goes from 0 to 1 as the title slide leaves (set in main.js).
+   The text drifts up a little faster than the slide and fades out. */
+.title-inner {
+  position: relative;
+  max-width: var(--max-width);
+  padding: 0 1.5rem;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
+  transform: translateY(calc(var(--out, 0) * -18vh));
+  opacity: calc(1 - var(--out, 0) * 1.3);
+}
+
+.title-inner > * {
+  opacity: 0;
+  transform: translateY(18px);
+  animation: rise-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.title-inner > :nth-child(1) { animation-delay: 0.2s; }
+.title-inner > :nth-child(2) { animation-delay: 0.35s; }
+.title-inner > :nth-child(3) { animation-delay: 0.55s; }
+.title-inner > :nth-child(4) { animation-delay: 0.7s; }
+.title-inner > :nth-child(5) { animation-delay: 0.85s; }
+
+@keyframes rise-in {
+  to { opacity: 1; transform: none; }
+}
+
+.slide-title .eyebrow {
+  color: var(--on-dark-muted);
+}
+
+.slide-title h1 {
   margin: 0;
-  font-size: clamp(2.4rem, 6vw, 3.75rem);
+  font-size: clamp(2.8rem, 8vw, 5.5rem);
   letter-spacing: -0.01em;
 }
 
-.subtitle {
-  margin: 1rem auto 0;
-  max-width: 34rem;
-  font-size: 1.2rem;
-  color: var(--muted);
-}
-
-.byline {
-  margin: 1.5rem 0 0;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.hero-band {
-  height: 10px;
+.title-band {
+  width: min(220px, 50%);
+  height: 4px;
+  margin: 1.4rem auto 0;
+  border-radius: 2px;
   background: linear-gradient(90deg, var(--cool), var(--mid), var(--warm));
 }
 
-main {
-  max-width: var(--page-width);
+.slide-title .subtitle {
+  margin: 1.4rem auto 0;
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  color: var(--on-dark);
+}
+
+.slide-title .byline {
+  margin: 1.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--on-dark-muted);
+}
+
+/* The question that replaces the title (it shares the title's styles) */
+.slide-question .title-inner { max-width: 900px; }
+
+.slide-question h1 {
+  font-size: clamp(2rem, 5.2vw, 3.9rem);
+  line-height: 1.15;
+}
+
+.slide-question .subtitle {
+  max-width: 40rem;
+  font-size: clamp(1rem, 1.8vw, 1.15rem);
+  color: var(--on-dark-muted);
+}
+
+.fossil { color: #ff8a73; }
+.green  { color: #7fd99a; }
+
+.scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.25rem, 5vh, 2.75rem);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: calc(1 - var(--out, 0) * 4);
+}
+.scroll-hint:hover,
+.scroll-hint:focus-visible { color: var(--on-dark); }
+
+.hint-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  opacity: 0;
+  animation: fade-in 1s ease 1.4s forwards;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  animation: nudge-down 1.8s ease-in-out infinite;
+}
+
+@keyframes fade-in { to { opacity: 1; } }
+
+@keyframes nudge-down {
+  0%, 100% { transform: translateY(-4px) rotate(45deg); opacity: 0.5; }
+  50%      { transform: translateY(6px) rotate(45deg); opacity: 1; }
+}
+
+/* ---------- Transition: Circa 2090 ---------- */
+
+.slide-circa {
+  cursor: pointer;
+  text-align: center;
+}
+
+.circa-inner {
+  padding: 0 1.5rem;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85);
+}
+
+.slide-circa h2 {
+  margin: 0;
+  font-size: clamp(3.5rem, 13vw, 10rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.slide-circa .title-band { width: min(320px, 60%); height: 6px; margin-top: 1.6rem; }
+
+/* ---------- Slide 2: Heatmap ---------- */
+
+.heat-layout {
+  width: min(1320px, 100% - 3rem);
+  display: grid;
+  grid-template-columns: minmax(260px, 0.75fr) 1.5fr;
+  align-items: center;
+  gap: clamp(2rem, 4vw, 4.5rem);
+}
+
+.heat-text h2 {
+  margin: 0;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  letter-spacing: -0.01em;
+}
+
+/* "Burning": red, italic, with a faint ember glow */
+.burning {
+  font-family: var(--serif);
+  font-style: italic;
+  color: #ff4a3d;
+  padding-right: 0.08em; /* keeps the italic's last letter from clipping */
+  text-shadow:
+    0 0 18px rgba(255, 74, 61, 0.45),
+    0 0 42px rgba(255, 120, 40, 0.25);
+}
+
+.heat-question {
+  margin: 1.25rem 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  color: #ffb4a2;
+}
+
+.heat-caption {
+  margin: 1rem 0 0;
+  max-width: 32rem;
+  color: var(--on-dark-muted);
+}
+
+/* Colored words in the caption, matching the question slide and the map */
+.heat-caption .green,
+.heat-caption .fossil { font-weight: 600; }
+.heat-caption strong { font-weight: 800; }
+
+.redder {
+  color: #f4735f; /* the heatmap's red, lightened to read on the dark background */
+  font-weight: 600;
+}
+
+.heat-figure { margin: 0; }
+
+/* Slides that share the map: when leaving, only the text fades and lifts;
+   the map and legend stay put. (--out is set by main.js.) */
+.slide[data-leave="text"] .heat-text {
+  opacity: calc(1 - var(--out, 0));
+  transform: translateY(calc(var(--out, 0) * -4vh));
+}
+
+/* Slide 4: Antarctica close-up with its line chart */
+.slide-antarctica .heat-text h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
+}
+
+.slide-antarctica .heat-caption { font-size: 0.95rem; }
+
+/* The small zoomed map under the caption */
+.slide-antarctica .heat-figure { margin-top: 1.25rem; }
+.slide-antarctica .heat-legend { margin-top: 0.5rem; }
+
+/* Dry-lands slide: two short paragraphs, and buttons to pick the chart's place */
+.slide-dry .heat-caption { font-size: 0.9rem; }
+.slide-dry .heat-caption + .heat-caption { margin-top: 0.6rem; }
+
+.region-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.region-picker button {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid rgba(180, 191, 205, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.6);
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.region-picker button:hover { color: var(--on-dark); border-color: rgba(180, 191, 205, 0.6); }
+
+.region-picker button[aria-pressed="true"] {
+  background: rgba(255, 138, 115, 0.18);
+  border-color: #ff8a73;
+  color: var(--on-dark);
+}
+
+.region-gap { margin-left: 0.25rem; color: #ff8a73; font-weight: 700; }
+
+.chart-panel .heat-source {
+  margin-top: 0.6rem;
+  color: var(--on-dark-muted);
+  text-align: left;
+}
+
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: clamp(260px, 52vh, 480px);
+  color: var(--on-dark-muted);
+}
+
+.chart-box svg { display: block; overflow: visible; }
+
+.chart-box .grid line { stroke: rgba(255, 255, 255, 0.07); }
+.chart-box .axis text { fill: currentColor; font-size: 11px; }
+.chart-box .axis line,
+.chart-box .axis path { stroke: rgba(180, 191, 205, 0.4); }
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin-top: 0.6rem;
+  color: var(--on-dark-muted);
+  font-size: 0.78rem;
+}
+
+.chart-legend .swatch {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0;
+  margin-right: 0.35rem;
+  border-top: 2.5px solid currentColor;
+  vertical-align: middle;
+}
+.chart-legend .swatch.dashed { border-top-style: dashed; border-top-width: 2px; }
+.chart-legend .swatch.band {
+  height: 0.7rem;
+  border: 0;
+  background: rgba(255, 138, 115, 0.25);
+}
+
+/* ---------- Slide 5: Fun fact, ice-albedo feedback ---------- */
+
+.fact-layout {
+  width: min(1320px, 100% - 3rem);
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) 1.2fr;
+  align-items: center;
+  gap: clamp(2rem, 4vw, 4.5rem);
+}
+
+.fact-text h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3vw, 2.7rem);
+  line-height: 1.15;
+}
+
+.fact-caption {
+  margin: 1rem 0 0;
+  color: var(--on-dark-muted);
+  font-size: 0.98rem;
+}
+.fact-caption strong { color: var(--on-dark); }
+
+/* The loop: four steps, with an arrow from the last back to the first */
+.feedback-loop {
+  position: relative;
+  margin: 1.25rem 0 0;
+  padding: 0 0 0 2.6rem;
+  list-style: none;
+  counter-reset: none;
+}
+
+.feedback-loop li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+}
+
+.feedback-loop li span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: rgba(255, 138, 115, 0.18);
+  border: 1px solid rgba(255, 138, 115, 0.6);
+  color: #ffb4a2;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* The step that is "happening" now, lit in turn by main.js */
+.feedback-loop li.is-lit span {
+  background: #ff8a73;
+  color: #1c2128;
+  box-shadow: 0 0 14px rgba(255, 138, 115, 0.7);
+}
+.feedback-loop li { transition: color 0.3s; }
+.feedback-loop li.is-lit { color: #fff; }
+.feedback-loop li span { transition: background 0.3s, color 0.3s, box-shadow 0.3s; }
+
+/* Curved arrow on the left: from step 4 back up to step 1 */
+.feedback-loop::before {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  top: 0.95rem;
+  bottom: 0.95rem;
+  width: 1.2rem;
+  border: 2px solid rgba(255, 138, 115, 0.55);
+  border-right: 0;
+  border-radius: 0.8rem 0 0 0.8rem;
+}
+.feedback-loop::after {
+  content: "";
+  position: absolute;
+  left: 1.55rem;
+  top: calc(0.95rem - 5px);
+  border: 5px solid transparent;
+  border-left-color: rgba(255, 138, 115, 0.8);
+}
+
+.fact-note {
+  margin: 1.1rem 0 0;
+  color: var(--on-dark-muted);
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.fact-note a { color: inherit; }
+
+.albedo-figure { margin: 0; }
+
+.albedo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* Sunlight: dashes that flow along each ray */
+.albedo-svg .ray {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 7 9;
+  animation: ray-flow 1.1s linear infinite;
+}
+@keyframes ray-flow { to { stroke-dashoffset: -16; } }
+
+.albedo-svg .heat-glow { animation: heat-pulse 1.6s ease-in-out infinite; }
+
+/* Heat haze: wavy lines that rise and fade over the open water */
+.albedo-svg .haze-wisp {
+  opacity: 0;
+  animation: haze-rise 2.4s ease-in infinite;
+}
+@keyframes haze-rise {
+  0%   { transform: translateY(0);     opacity: 0; }
+  30%  { opacity: 0.6; }
+  100% { transform: translateY(-40px); opacity: 0; }
+}
+@keyframes heat-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.albedo-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.8rem;
+  font-size: 0.95rem;
+}
+.albedo-readout strong { font-size: 1.3rem; }
+.albedo-readout .reflected strong { color: #cfe6ff; }
+.albedo-readout .absorbed strong { color: #ff8a73; }
+
+.albedo-control {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--on-dark-muted);
+}
+.albedo-control input { flex: 1; accent-color: #9fd3ff; }
+.albedo-control output { width: 3rem; text-align: right; color: var(--on-dark); }
+
+.albedo-caption {
+  margin-top: 0.4rem;
+  color: var(--on-dark-muted);
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+@media (max-width: 860px) {
+  .fact-layout { grid-template-columns: 1fr; gap: 1.25rem; }
+  .feedback-loop li { font-size: 0.88rem; padding: 0.15rem 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .albedo-svg .ray,
+  .albedo-svg .heat-glow { animation: none; }
+  .albedo-svg .haze-wisp { animation: none; opacity: 0.4; }
+}
+
+/* ---------- Last slide: explore the map yourself ---------- */
+
+.slide-explore { place-items: stretch; }
+
+.explore-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: min(1500px, 100%);
+  height: 100%;
   margin: 0 auto;
-  padding: 1rem 1.25rem 4rem;
+  padding: clamp(0.75rem, 2.5vh, 1.5rem) clamp(1rem, 2.5vw, 2rem);
 }
 
-.narrow {
-  max-width: var(--max-width);
-  margin-inline: auto;
+/* One compact row: title on the left, instructions on the right */
+.explore-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.explore-head > div { flex: none; }
+.explore-head .eyebrow { margin-bottom: 0.15rem; color: var(--on-dark-muted); font-size: 0.72rem; }
+.explore-head h2 { margin: 0; font-size: clamp(1.3rem, 2vw, 1.7rem); }
+
+.explore-intro {
+  margin: 0;
+  max-width: 46rem;
+  color: var(--on-dark-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: right;
 }
 
-.section {
-  padding: 2.5rem 0;
-  border-bottom: 1px solid var(--border);
+/* Two columns that fill the rest of the screen: map and science note on the
+   left; place name, line chart and numbers on the right. */
+.explore-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 1.1rem;
 }
-.section:last-child { border-bottom: none; }
 
-.section h2 {
-  margin: 0 0 1rem;
-  font-size: 1.6rem;
+.explore-left,
+.explore-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-height: 0;
 }
 
-.lead {
+.explore-card {
+  border: 1px solid rgba(180, 191, 205, 0.18);
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.72);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+}
+
+/* Left: the map card. The map fills whatever height is left over. */
+.explore-map-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.7rem 0.8rem 0.55rem;
+}
+
+.explore-map {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+}
+
+.explore-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none; /* drags pan and pinch zooms the map instead of the page */
+}
+.explore-canvas.is-zoomed { cursor: grab; }
+.explore-canvas.is-zoomed:active { cursor: grabbing; }
+
+.explore-reset {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid rgba(180, 191, 205, 0.3);
+  border-radius: 6px;
+  background: rgba(10, 15, 28, 0.9);
+  color: var(--on-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.explore-reset:hover { border-color: rgba(180, 191, 205, 0.7); }
+
+.explore-map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin-top: 0.4rem;
+}
+.explore-map-foot .heat-legend { margin: 0; }
+
+.explore-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--on-dark-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.explore-toggle input { accent-color: #f5b700; }
+
+/* Left, under the map: the science note for the chosen place */
+.explore-note {
+  padding: 0.7rem 1rem;
+  border-left: 4px solid var(--mid);
+  border-radius: 0 10px 10px 0;
+  background: rgba(192, 138, 30, 0.12);
+}
+.explore-note h3 { margin: 0 0 0.25rem; font-family: var(--serif); font-size: 1rem; }
+.explore-note p { margin: 0; color: var(--on-dark-muted); font-size: 0.86rem; line-height: 1.5; }
+.explore-note a { display: inline-block; margin-top: 0.3rem; color: #9fd3ff; font-size: 0.76rem; }
+
+/* Right: the place, its chart, and its numbers */
+.explore-right { padding: 1rem 1.1rem; }
+
+.explore-right-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.explore-place {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.4rem;
-  line-height: 1.5;
+  font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+  line-height: 1.1;
 }
 
-.section-intro {
-  margin-bottom: 1.5rem;
+.explore-meta {
+  margin: 0.35rem 0 0;
+  color: var(--on-dark-muted);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.section-intro p,
-.writeup p,
-.takeaway p,
-.data-note p {
+.explore-picker {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--on-dark-muted);
+  font-size: 0.82rem;
+}
+.explore-picker select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(180, 191, 205, 0.25);
+  border-radius: 6px;
+  background: rgba(10, 15, 28, 0.9);
+  color: var(--on-dark);
+  font: inherit;
+  color-scheme: dark;
+}
+
+.explore-right .chart-box { flex: 1 1 0; height: auto; min-height: 180px; }
+.explore-right .chart-legend { margin-top: 0; justify-content: center; }
+
+.explore-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem 0.9rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(180, 191, 205, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.explore-stats strong {
+  display: block;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.explore-stats .stat span {
+  color: var(--on-dark-muted);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.explore-compare {
+  grid-column: 1 / -1;
   margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(180, 191, 205, 0.15);
+  color: var(--on-dark-muted);
+  font-size: 0.88rem;
 }
+
+/* ---- Traced regions ---- */
+
+.explore-region-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.explore-region-tools[hidden] { display: none; }
+
+.explore-region-badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.2);
+  color: var(--on-dark);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.explore-clear-btn {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid rgba(180, 191, 205, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.6);
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.explore-clear-btn:hover { color: var(--on-dark); border-color: rgba(180, 191, 205, 0.6); }
+
+/* Above the chart while regions are traced: "Gap" or "Both roads" */
+.chart-view-picker {
+  display: flex;
+  align-self: flex-start;
+  border: 1px solid rgba(180, 191, 205, 0.25);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.chart-view-picker[hidden] { display: none; }
+
+.chart-view-picker button {
+  padding: 0.25rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.chart-view-picker button + button { border-left: 1px solid rgba(180, 191, 205, 0.25); }
+.chart-view-picker button:hover { color: var(--on-dark); }
+.chart-view-picker button[aria-pressed="true"] {
+  background: rgba(139, 92, 246, 0.25);
+  color: var(--on-dark);
+}
+
+/* The round 1 / 2 region tags */
+.area-tag {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  color: #0a0f1c;
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 0.05rem;
+}
+
+/* Numbers card, comparing: a small table, one row per area */
+.explore-stats.is-compare {
+  grid-template-columns: auto repeat(3, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+}
+.explore-stats.is-compare strong { font-size: 1.1rem; }
+.explore-stats .stat-head {
+  color: var(--on-dark-muted);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Narrow screens: one column that scrolls */
+@media (max-width: 900px) {
+  .explore-head { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  .explore-intro { text-align: left; }
+  .explore-grid { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .explore-map { min-height: 240px; }
+  .explore-right .chart-box { flex: none; height: 260px; }
+}
+
+/* ---------- Slide 8: Why can dry land warm more? ---------- */
+
+.slide-why .fact-caption + .fact-caption { margin-top: 0.7rem; }
+
+.dry-figure { margin: 0; }
+
+.dry-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dry-svg .panel-title {
+  fill: var(--on-dark);
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.dry-svg .panel-note {
+  fill: var(--on-dark-muted);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+/* Sunlight flowing down */
+.dry-svg .sunray {
+  stroke: #ffd36b;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 7 9;
+  animation: ray-flow 1.1s linear infinite;
+}
+
+/* Water vapor rising off wet ground (blue), heat haze off dry ground (orange) */
+.dry-svg .vapor,
+.dry-svg .haze {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: haze-rise 2.8s ease-in infinite;
+}
+.dry-svg .vapor { stroke: #9fd3ff; }
+.dry-svg .haze { stroke: #ffb070; }
+
+.dry-svg .thermo > rect:first-child,
+.dry-svg .thermo > circle:nth-child(2) {
+  fill: rgba(10, 15, 28, 0.85);
+  stroke: #b4bfcd;
+  stroke-width: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dry-svg .sunray { animation: none; }
+  .dry-svg .vapor,
+  .dry-svg .haze { animation: none; opacity: 0.5; }
+}
+
+/* ---------- Slide 6, second beat: the orca ---------- */
+
+/* The copies of the "So what?" slides (orca, fire) show their cards straight away
+   (no slide-in), so swapping to them looks like nothing changed. */
+.slide-beat .animal {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* A card the orca has eaten (or the bear, once out of hearts) */
+.slide-orca .animal.is-eaten { visibility: hidden; }
+
+/* The polar bear's hearts, top right of its card, shown when the hits start */
+.slide-orca .animal { position: relative; }
+
+.bear-hearts {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.bear-hearts.is-shown { opacity: 1; }
+
+.pixel-heart {
+  display: block;
+  width: 18px;
+  height: 16px;
+  shape-rendering: crispEdges;
+  /* a 1px black outline, pixel style */
+  filter:
+    drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000)
+    drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+}
+.pixel-heart .heart-fill { fill: #e3262f; }
+.pixel-heart .heart-shine { fill: #ffb3b3; }
+.pixel-heart.is-empty .heart-fill { fill: #2b1d24; }
+.pixel-heart.is-empty .heart-shine { fill: #2b1d24; }
+
+/* Red flash over the card on each hit */
+.bear-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 40, 40, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* "-1 ♥" that floats up on each hit */
+.damage-pop {
+  position: absolute;
+  top: 0.4rem;
+  right: 4.6rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ff4a3d;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}
+.damage-pop .pixel-heart { width: 14px; height: 12px; }
+
+.orca-swim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+}
+.orca-swim svg { display: block; width: 100%; height: auto; }
+
+/* The mouth opens and shuts from its back corner */
+.orca-mouth {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+}
+
+/* ---------- Slide 9, second beat: the fire ---------- */
+
+/* The burning edge. Each card is masked by a band that is solid above and clear
+   below; main.js slides the band up (mask-position 0% → 100%), so the card is
+   eaten away from the bottom. The mask is 3× the card's height: at 0% the card
+   sees only the solid part, at 100% only the clear part. */
+.slide-fire .animal {
+  -webkit-mask-image: linear-gradient(to bottom, #000 33.3%, transparent 40%);
+  mask-image: linear-gradient(to bottom, #000 33.3%, transparent 40%);
+  -webkit-mask-size: 100% 300%;
+  mask-size: 100% 300%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0%;
+  mask-position: 0% 0%;
+}
+
+.slide-fire .animal.is-eaten { visibility: hidden; }
+
+/* Flames and embers sit over each card (placed by main.js) */
+.burn-overlay {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* A row of flames whose bottom rides on the burning edge */
+.burn-flames {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -46px;
+  height: 46px;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+
+/* Glow under the flames */
+.burn-flames::after {
+  content: "";
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -14px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 150, 40, 0.55), rgba(255, 80, 20, 0) 70%);
+  filter: blur(4px);
+}
+
+.flame {
+  position: absolute;
+  bottom: 0;
+  width: calc(26px * var(--size, 1));
+  height: calc(46px * var(--size, 1));
+  margin-left: calc(-13px * var(--size, 1));
+  border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+  background: radial-gradient(ellipse at 50% 85%,
+    #fff6b0 0%, #ffd23a 25%, #ff8a1f 55%, rgba(230, 50, 20, 0.85) 75%, rgba(200, 30, 10, 0) 100%);
+  filter: blur(1px);
+  mix-blend-mode: screen;
+  transform-origin: 50% 100%;
+  animation: flicker 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes flicker {
+  0%   { transform: scale(1, 1) rotate(-3deg); }
+  50%  { transform: scale(0.9, 1.2) rotate(2deg); }
+  100% { transform: scale(1.05, 0.9) rotate(-1deg); }
+}
+
+.ember {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffc35a;
+  box-shadow: 0 0 6px 2px rgba(255, 120, 30, 0.8);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flame { animation: none; }
+}
+
+/* ---------- Slide 6: So what? ---------- */
+
+.sowhat-title {
+  margin: 0;
+  font-size: clamp(3rem, 7vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.sowhat-lead {
+  margin: 1.1rem 0 0;
+  max-width: 32rem;
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+}
+
+.sowhat-body {
+  margin: 0.9rem 0 0;
+  max-width: 32rem;
+  color: var(--on-dark-muted);
+}
+.sowhat-body strong { font-weight: 800; }
+
+.sowhat-question {
+  margin: 1.6rem 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+  line-height: 1.2;
+}
+
+/* The animals: they come in one after another when the slide is reached */
+.animal-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.animal {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(180, 191, 205, 0.18);
+  border-radius: 10px;
+  background: rgba(10, 15, 28, 0.55);
+  opacity: 0;
+  transform: translateX(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.slide-sowhat.is-reached .animal { opacity: 1; transform: none; }
+.slide-sowhat.is-reached .animal:nth-child(1) { transition-delay: 0.1s; }
+.slide-sowhat.is-reached .animal:nth-child(2) { transition-delay: 0.25s; }
+.slide-sowhat.is-reached .animal:nth-child(3) { transition-delay: 0.4s; }
+.slide-sowhat.is-reached .animal:nth-child(4) { transition-delay: 0.55s; }
+.slide-sowhat.is-reached .animal:nth-child(5) { transition-delay: 0.7s; }
+
+.animal-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: rgba(207, 230, 255, 0.1);
+  font-size: 1.7rem;
+}
+
+.animal strong { font-size: 1.05rem; }
+
+/* Which pole the animal lives at */
+.animal-where {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(207, 230, 255, 0.12);
+  color: #cfe6ff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  vertical-align: 0.1rem;
+}
+.animal p { margin: 0; color: var(--on-dark-muted); font-size: 0.92rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animal { transform: none; transition: opacity 0.3s ease; }
+  .slide-sowhat.is-reached .animal { transition-delay: 0s; }
+}
+
+/* Slide 3: one statement, larger */
+.slide-statement .heat-text h2 {
+  font-size: clamp(2.4rem, 4.4vw, 4rem);
+  line-height: 1.15;
+}
+
+/* Holds the space where main.js draws the flat map (always 2:1).
+   It also catches the pointer for the tooltip. */
+.map-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  cursor: crosshair;
+  overflow: hidden; /* keeps the hover outline inside the map when zoomed */
+}
+
+/* Outline around the square under the pointer */
+.map-hover {
+  display: none;
+  position: absolute;
+  box-sizing: content-box;
+  margin: -1.5px 0 0 -1.5px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.map-tooltip {
+  position: fixed;
+  z-index: 10;
+  min-width: 15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(180, 191, 205, 0.25);
+  border-radius: 8px;
+  background: rgba(10, 15, 28, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--on-dark);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.map-tooltip.is-visible { opacity: 1; }
+
+.map-tooltip .tt-place span {
+  margin-left: 0.35rem;
+  color: var(--on-dark-muted);
+  font-size: 0.75rem;
+}
+
+.map-tooltip .tt-sub {
+  margin-bottom: 0.35rem;
+  color: var(--on-dark-muted);
+  font-size: 0.72rem;
+}
+
+.map-tooltip .tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.map-tooltip .tt-gap {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid rgba(180, 191, 205, 0.2);
+}
+
+.map-tooltip .tt-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+}
+
+.heat-legend {
+  margin-top: 0.9rem;
+  color: var(--on-dark-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.heat-legend svg { display: block; margin: 0 auto; overflow: visible; }
+
+.heat-source {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 860px) {
+  .heat-layout {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+  .heat-caption { font-size: 0.95rem; }
+}
+
+/* ---------- Styles for archived content (for reuse in later slides) ---------- */
+
+.section h2 { margin: 0 0 1rem; font-size: 1.6rem; }
 
 .prototype-frame {
   display: block;
@@ -132,29 +1340,14 @@ main {
   border-left: 5px solid var(--warm);
 }
 
-.writeup h3 {
-  margin: 1.75rem 0 0.5rem;
-  font-size: 1.05rem;
-}
+.writeup h3 { margin: 1.75rem 0 0.5rem; font-size: 1.05rem; }
 
-.data-note {
-  color: var(--muted);
-}
+.data-note { color: var(--muted); }
 
-.site-footer {
-  text-align: center;
-  padding: 2rem 1.25rem 3rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.site-footer p { margin: 0.25rem 0; }
+/* ---------- Reduced motion: no intro animations ---------- */
 
-@media (max-width: 540px) {
-  .hero { padding-top: 3rem; }
-  .lead { font-size: 1.2rem; }
-
-  .prototype-frame {
-    min-height: 1350px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .title-inner > *,
+  .hint-inner { animation: none; opacity: 1; transform: none; }
+  .chevron { animation: none; }
 }
