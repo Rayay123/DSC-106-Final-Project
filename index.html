@@ -91,15 +91,15 @@
 
     <!-- SLIDE 2: The heatmap. The map itself is drawn on the shared Earth canvas,
          into the space held by .map-slot. -->
-    <section class="slide slide-heat" id="slide-2" data-leave="text" aria-label="The Earth is Burning">
+    <section class="slide slide-heat" id="slide-2" data-temps data-leave="text" aria-label="The Earth is Burning">
       <div class="heat-layout">
         <div class="heat-text">
           <h2>The Earth is <em class="burning">Burning</em></h2>
           <p class="heat-question">But why should we care?</p>
           <p class="heat-caption">
             Almost every part of the planet is warmer in 2091–2100 than it was in 2015–2024. 
-            Global warming in our <span class="green">green world</span> is <strong class="green">+0.9°C</strong>,
-            while in our <span class="fossil">fossil-fueled world</span> it is <strong class="fossil">+3.3°C</strong>.
+            Global warming in our <span class="green">green world</span> is <strong class="green"><span class="temp" data-c="0.9" data-sign>+0.9°C</span></strong>,
+            while in our <span class="fossil">fossil-fueled world</span> it is <strong class="fossil"><span class="temp" data-c="3.3" data-sign>+3.3°C</span></strong>.
             Colors here represent the difference between these two futures: <span class="redder">the redder the color, the larger the gap</span>.
           </p>
         </div>
@@ -118,7 +118,7 @@
     <!-- SLIDE 3: Same map, held still; only the text on the left changes.
          It repeats slide 2's layout so the map's spot (and legend) line up exactly.
          It fades out as a whole (legend included) because on slide 4 the map moves. -->
-    <section class="slide slide-heat slide-statement" id="slide-3" data-enter="fade" data-leave="fade" aria-label="The effects of global warming are not linear">
+    <section class="slide slide-heat slide-statement" id="slide-3" data-temps data-enter="fade" data-leave="fade" aria-label="The effects of global warming are not linear">
       <div class="heat-layout">
         <div class="heat-text">
           <h2>The effects of global warming are not linear.</h2>
@@ -138,16 +138,16 @@
     <!-- SLIDE 4: Antarctica close-up. The line chart takes the big spot on the right;
          the map shrinks into the smaller .map-slot on the left, zoomed into Antarctica.
          Scrolling here moves and zooms the shared map; the chart is drawn by main.js. -->
-    <section class="slide slide-heat slide-antarctica" id="slide-4" data-enter="fade" aria-label="Antarctica up close">
+    <section class="slide slide-heat slide-antarctica" id="slide-4" data-temps data-enter="fade" aria-label="Antarctica up close">
       <div class="heat-layout">
         <div class="heat-text">
           <p class="eyebrow">Zooming in · Antarctica, 77°S 16°E</p>
-          <h2>Here, the two roads end up 7&nbsp;°C apart</h2>
+          <h2>Here, the two roads end up <span class="temp" data-c="7" data-digits="0" data-space>7&nbsp;°C</span> apart</h2>
           <p class="heat-caption">
             Until the 2040s, both futures warm about the same. Then they split: the
-            <span class="green">green</span> road hovers between +1 and +2°C and ends at
-            <strong class="green">+1.2°C</strong> by 2091–2100, while the <span class="fossil">fossil-fueled</span>
-            one keeps climbing to <strong class="fossil">+8.3°C</strong>.
+            <span class="green">green</span> road hovers between <span class="temp" data-c="1" data-sign data-digits="0" data-nounit>+1</span> and <span class="temp" data-c="2" data-sign data-digits="0">+2°C</span> and ends at
+            <strong class="green"><span class="temp" data-c="1.2" data-sign>+1.2°C</span></strong> by 2091–2100, while the <span class="fossil">fossil-fueled</span>
+            one keeps climbing to <strong class="fossil"><span class="temp" data-c="8.3" data-sign>+8.3°C</span></strong>.
             <strong class="redder">That's a 6.7× gap!</strong>
           </p>
 
@@ -217,7 +217,7 @@
     <!-- SLIDE 6: So what? A plain summary that widens from Antarctica to both poles and
          asks the reader to think about the animals living there. Numbers come from our own
          data: the Antarctica and Canadian Arctic markers' squares, 2091–2100. -->
-    <section class="slide slide-sowhat" id="slide-6" aria-label="So what?">
+    <section class="slide slide-sowhat" id="slide-6" data-temps aria-label="So what?">
       <div class="fact-layout">
         <div class="fact-text">
           <h2 class="sowhat-title">So what?</h2>
@@ -226,9 +226,9 @@
           </p>
           <p class="sowhat-body">
             At the hottest spots we marked at each pole, our <span class="green">green road</span>
-            warms them <strong class="green">+1.2 to +2.8°C</strong> by the 2090s. The
+            warms them <strong class="green"><span class="temp" data-c="1.2" data-sign data-nounit>+1.2</span> to <span class="temp" data-c="2.8" data-sign>+2.8°C</span></strong> by the 2090s. The
             <span class="fossil">fossil-fueled road</span> warms both by more than
-            <strong class="fossil">+8°C</strong>.
+            <strong class="fossil"><span class="temp" data-c="8" data-sign data-digits="0">+8°C</span></strong>.
             Every extra degree means less of the ice that life there is built around.
           </p>
           <p class="sowhat-question">
@@ -254,15 +254,15 @@
          Arabia, and unrolls into the small map spot (.map-slot-dry), cropped onto the region.
          Same layout as the Antarctica slide. The chart and buttons are run by main.js.
          The "why" is on the next slide. -->
-    <section class="slide slide-heat slide-antarctica slide-dry" id="slide-7" data-enter="fade" aria-label="Dry lands">
+    <section class="slide slide-heat slide-antarctica slide-dry" id="slide-7" data-temps data-enter="fade" aria-label="Dry lands">
       <div class="heat-layout">
         <div class="heat-text">
           <p class="eyebrow">Zooming in · Africa and Arabia</p>
           <h2>In dry lands, the gap is about <em class="burning">twice</em> the global one</h2>
           <p class="heat-caption">
             At the hottest spots we marked in NW Africa, Saudi Arabia and South Africa, the
-            <span class="fossil">fossil-fueled road</span> ends up <strong class="fossil">+4.7 to +4.9°C</strong>
-            warmer than the <span class="green">green road</span>. Worldwide, the gap is +2.4°C.
+            <span class="fossil">fossil-fueled road</span> ends up <strong class="fossil"><span class="temp" data-c="4.7" data-sign data-nounit>+4.7</span> to <span class="temp" data-c="4.9" data-sign>+4.9°C</span></strong>
+            warmer than the <span class="green">green road</span>. Worldwide, the gap is <span class="temp" data-c="2.4" data-sign>+2.4°C</span>.
           </p>
 
           <figure class="heat-figure"
@@ -416,7 +416,7 @@
     <!-- LAST SLIDE: explore the map yourself. Built into this page: main.js draws the map
          (with the same data, colors and markers as the story) and reuses the story's line
          chart, tooltip and science notes. -->
-    <section class="slide slide-explore" id="slide-explore" aria-label="Explore it yourself">
+    <section class="slide slide-explore" id="slide-explore" data-temps aria-label="Explore it yourself">
       <div class="explore-layout">
         <header class="explore-head">
           <div>
@@ -481,6 +481,13 @@
     </section>
 
   </div>
+
+  <!-- Unit switch (top right). Shown only on slides with temperatures (data-temps). main.js runs it. -->
+  <button type="button" class="unit-toggle" role="switch" aria-checked="false" aria-label="Show temperatures in Fahrenheit">
+    <span class="unit-label unit-c" aria-hidden="true">°C</span>
+    <span class="unit-track" aria-hidden="true"><span class="unit-knob"></span></span>
+    <span class="unit-label unit-f" aria-hidden="true">°F</span>
+  </button>
 
   <!-- Invisible scroll space: one screen-height per slide, filled in by main.js -->
   <div class="scroll-track" aria-hidden="true"></div>

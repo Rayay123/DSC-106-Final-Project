@@ -1351,3 +1351,74 @@ h1, h2 {
   .hint-inner { animation: none; opacity: 1; transform: none; }
   .chevron { animation: none; }
 }
+
+/* ---------- °C / °F switch (top right, on slides with temperatures) ---------- */
+
+.unit-toggle {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgba(180, 191, 205, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.85);
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s, border-color 0.2s;
+}
+.unit-toggle.is-shown { opacity: 1; visibility: visible; }
+.unit-toggle:hover { border-color: rgba(180, 191, 205, 0.7); }
+.unit-toggle:focus-visible { outline: 2px solid #9fd3ff; outline-offset: 2px; }
+
+.unit-track {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(180, 191, 205, 0.25);
+}
+.unit-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--on-dark);
+  transition: transform 0.25s ease;
+}
+.unit-toggle[aria-checked="true"] .unit-knob { transform: translateX(16px); }
+.unit-toggle[aria-checked="false"] .unit-c,
+.unit-toggle[aria-checked="true"] .unit-f { color: var(--on-dark); }
+
+@media (prefers-reduced-motion: reduce) {
+  .unit-toggle, .unit-knob { transition: none; }
+}
+
+/* Leave room for the switch above the explore slide's instructions. */
+.explore-head { padding-right: 7.5rem; }
+
+/* ---------- Explore slide: scroll when it doesn't fit ----------
+   When the window is narrow (or short), the explore layout is taller than the
+   screen. The slide itself scrolls then, so nothing is cut off. On a big
+   screen everything still fits exactly and there is nothing to scroll. */
+
+.slide-explore { overflow-y: auto; }
+.slide-explore .explore-layout { height: auto; min-height: 100%; }
+.slide-explore .explore-grid { min-height: auto; }
+.slide-explore .explore-left,
+.slide-explore .explore-right { min-height: auto; }
+
+@media (max-width: 900px) {
+  .explore-head { padding-right: 0; padding-top: 2.2rem; }
+  .slide-explore .explore-grid { overflow-y: visible; }
+}

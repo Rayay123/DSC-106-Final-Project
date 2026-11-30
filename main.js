@@ -892,7 +892,8 @@ function drawOneLegend(node, i, { color, gapLimit }) {
   const W = 340;
   const H = 52;
   const gradientId = `heat-gradient-${i}`;
-  const scale = d3.scaleLinear([-gapLimit, gapLimit], [10, W - 10]);
+  const scale = d3.scaleLinear([-toUnit(gapLimit), toUnit(gapLimit)], [10, W - 10]);
+  d3.select(node).selectChildren("svg").remove(); // redrawn when the unit changes
   const svg = d3.select(node)
     .insert("svg", ":first-child")
     .attr("viewBox", `0 0 ${W} ${H}`)
@@ -913,7 +914,7 @@ function drawOneLegend(node, i, { color, gapLimit }) {
     .attr("text-anchor", "middle")
     .attr("fill", "currentColor")
     .attr("font-size", 11)
-    .text("Extra warming by 2091–2100, fossil-fueled minus green future (°C)");
+    .text(`Extra warming by 2091–2100, fossil-fueled minus green future (${unitSym()})`);
 
   svg.append("rect")
     .attr("x", 10)
@@ -943,7 +944,12 @@ const mapTooltip = document.querySelector(".map-tooltip");
 const hoverBox = document.createElement("div");
 hoverBox.className = "map-hover";
 
-const signed = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}°C`;
+// Temperature unit. The data is in °C; these are warming amounts (differences),
+// so °F is °C × 1.8 (no +32).
+let useF = localStorage.getItem("tempUnit") === "F";
+const toUnit = (v) => (useF ? v * 1.8 : v);
+const unitSym = () => (useF ? "°F" : "°C");
+const signed = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(toUnit(v)).toFixed(1)}${unitSym()}`;
 const coords = (lat, lon) =>
   `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? "E" : "W"}`;
 
@@ -1096,7 +1102,9 @@ function drawChart(spec) {
   const x = d3.scaleLinear([years[0], years[years.length - 1]], [M.left, w - M.right]);
   // The y-axis fits this square's lines, the global lines, and 0.
   const values = SCENARIOS.flatMap((s) => cell[s.key]).concat(global.ssp126, global.ssp585, [0]);
-  const y = d3.scaleLinear().domain(d3.extent(values)).range([h - M.bottom, M.top]).nice();
+  // yAxis is in the shown unit; y takes °C values.
+  const yAxis = d3.scaleLinear().domain(d3.extent(values, toUnit)).range([h - M.bottom, M.top]).nice();
+  const y = (v) => yAxis(toUnit(v));
   const line = d3.line().x((_, i) => x(years[i])).y((v) => y(v));
   const band = d3.area().x((_, i) => x(years[i])).y0((d) => y(d[0])).y1((d) => y(d[1]));
   // Fewer ticks when there is less room, like the Pick a Place chart.
@@ -1106,7 +1114,7 @@ function drawChart(spec) {
   svg.append("g")
     .attr("class", "grid")
     .attr("transform", `translate(${M.left}, 0)`)
-    .call(d3.axisLeft(y).ticks(yTicks).tickSize(-(w - M.left - M.right)).tickFormat(""))
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickSize(-(w - M.left - M.right)).tickFormat(""))
     .call((g) => g.select(".domain").remove());
 
   svg.append("g")
@@ -1117,7 +1125,7 @@ function drawChart(spec) {
   svg.append("g")
     .attr("class", "axis")
     .attr("transform", `translate(${M.left}, 0)`)
-    .call(d3.axisLeft(y).ticks(yTicks).tickFormat((v) => `${v}°`))
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickFormat((v) => `${v}°`))
     .call((g) => g.select(".domain").remove());
 
   svg.append("text")
@@ -1125,7 +1133,7 @@ function drawChart(spec) {
     .attr("y", M.top - 9)
     .attr("fill", "currentColor")
     .attr("font-size", 11)
-    .text("Warming since 2015–2024 (°C), 10-year average");
+    .text(`Warming since 2015–2024 (${unitSym()}), 10-year average`);
 
   // The 2015–2024 baseline
   svg.append("line")
@@ -1867,7 +1875,7 @@ function renderExploreStats(place, regions) {
     const bigger = numbers[0].gap > numbers[1].gap ? 1 : 2;
     sentence = diff < 0.1
       ? `Both regions face about the same gap. Worldwide it is ${signed(globalGap)}.`
-      : `Region ${bigger}'s gap is ${diff.toFixed(1)}°C bigger. Worldwide the gap is ${signed(globalGap)}.`;
+      : `Region ${bigger}'s gap is ${toUnit(diff).toFixed(1)}${unitSym()} bigger. Worldwide the gap is ${signed(globalGap)}.`;
   }
   exploreStats.classList.add("is-compare");
   exploreStats.innerHTML = `
@@ -1988,23 +1996,24 @@ function drawRegionChart(spec) {
 
   const x = d3.scaleLinear([years[0], years[years.length - 1]], [M.left, w - M.right]);
   const all = lines.flatMap((l) => l.values).concat(showGap ? worldGap : [], [0]);
-  const y = d3.scaleLinear().domain(d3.extent(all)).range([h - M.bottom, M.top]).nice();
+  const yAxis = d3.scaleLinear().domain(d3.extent(all, toUnit)).range([h - M.bottom, M.top]).nice();
+  const y = (v) => yAxis(toUnit(v));
   const line = d3.line().x((_, k) => x(years[k])).y((v) => y(v));
   const xTicks = Math.max(3, Math.min(9, Math.floor((w - M.left - M.right) / 70)));
   const yTicks = Math.max(3, Math.min(7, Math.floor((h - M.top - M.bottom) / 45)));
 
   svg.append("g").attr("class", "grid").attr("transform", `translate(${M.left}, 0)`)
-    .call(d3.axisLeft(y).ticks(yTicks).tickSize(-(w - M.left - M.right)).tickFormat(""))
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickSize(-(w - M.left - M.right)).tickFormat(""))
     .call((g) => g.select(".domain").remove());
   svg.append("g").attr("class", "axis").attr("transform", `translate(0, ${h - M.bottom})`)
     .call(d3.axisBottom(x).ticks(xTicks).tickFormat(d3.format("d")).tickSizeOuter(0));
   svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left}, 0)`)
-    .call(d3.axisLeft(y).ticks(yTicks).tickFormat((v) => `${v}°`))
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickFormat((v) => `${v}°`))
     .call((g) => g.select(".domain").remove());
   svg.append("text").attr("x", M.left).attr("y", M.top - 9).attr("fill", "currentColor").attr("font-size", 11)
     .text(showGap
-      ? "Gap: fossil-fueled minus green (°C), 10-year average over each region"
-      : "Warming since 2015–2024 (°C), 10-year average over each region");
+      ? `Gap: fossil-fueled minus green (${unitSym()}), 10-year average over each region`
+      : `Warming since 2015–2024 (${unitSym()}), 10-year average over each region`);
   svg.append("line").attr("x1", M.left).attr("x2", w - M.right).attr("y1", y(0)).attr("y2", y(0))
     .attr("stroke", "rgba(255, 255, 255, 0.35)");
 
@@ -2713,6 +2722,57 @@ function resize() {
   update();
 }
 
+/* =========================================================
+   °C / °F switch (top right)
+
+   Shown only on slides marked data-temps. Flipping it rewrites the
+   temperatures in the slide text and redraws everything that prints one:
+   legends, charts, markers, the dry-lands buttons and the explore card.
+   ========================================================= */
+
+const unitToggle = document.querySelector(".unit-toggle");
+
+// One temperature in the slide text. data-c is the °C value; data-sign adds
+// "+", data-digits sets the decimals (default 1), data-nounit leaves off
+// the unit (for the first number of a range), data-space puts a space before it.
+function renderStaticTemp(span) {
+  const c = Number(span.dataset.c);
+  const digits = span.dataset.digits === undefined ? 1 : Number(span.dataset.digits);
+  const v = toUnit(c);
+  const sign = span.hasAttribute("data-sign") ? (v >= 0 ? "+" : "−") : v < 0 ? "−" : "";
+  const unit = span.hasAttribute("data-nounit") ? "" : (span.hasAttribute("data-space") ? " " : "") + unitSym();
+  span.textContent = `${sign}${Math.abs(v).toFixed(digits)}${unit}`;
+}
+
+function applyUnit() {
+  unitToggle?.setAttribute("aria-checked", String(useF));
+  unitToggle?.setAttribute("aria-label", useF ? "Show temperatures in Celsius" : "Show temperatures in Fahrenheit");
+  document.querySelectorAll(".temp[data-c]").forEach(renderStaticTemp);
+}
+
+function setUnit(fahrenheit) {
+  useF = fahrenheit;
+  localStorage.setItem("tempUnit", useF ? "F" : "C");
+  applyUnit();
+  hideMapTooltip();
+  if (heat) drawLegend(heat);
+  if (dryLabel) setDryRegion(dryLabel); // the gaps on its buttons
+  if (explorePlace || regionState.regions.length) renderExplore(); // also redraws its chart
+  drawCharts();
+  earthDirty = true; // marker labels
+}
+
+unitToggle?.addEventListener("click", () => setUnit(!useF));
+applyUnit();
+
+// Only on the slides that show temperatures.
+function updateUnitToggle() {
+  if (!unitToggle) return;
+  unitToggle.classList.toggle("is-shown", slides[active]?.hasAttribute("data-temps") ?? false);
+}
+window.addEventListener("scroll", () => requestAnimationFrame(updateUnitToggle), { passive: true });
+
 window.addEventListener("resize", resize);
 resize();
+updateUnitToggle();
 requestAnimationFrame(frame);
