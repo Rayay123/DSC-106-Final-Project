@@ -166,8 +166,10 @@ function fitCanvas(canvas, context) {
 
    Scroll story, by slide:
      Title → question → compare: the globe keeps spinning in the middle.
-     Compare → "Circa 2090": it spins fast (time passing) and dims
-            behind the big title.
+            On the way to the question it splits into two smaller Earths,
+            one glowing fossil-fueled red and one glowing green.
+     Compare → "Circa 2090": the two Earths merge back into one, which
+            spins fast (time passing) and dims behind the big title.
      "Circa 2090" → heatmap, first half: it glides to the right side,
             turns to face longitude 0, and its colors change to the heatmap.
      Second half: it unrolls from a globe into the flat heatmap.
@@ -286,15 +288,26 @@ function buildHeat(data) {
 
   const gapOf = (cell) => cell.late[HIGH] - cell.late[LOW];
   const gapLimit = Math.ceil(d3.max(data.cells, (cell) => Math.abs(gapOf(cell))));
+  // The global average gap: squares weighted by their area, which shrinks toward the poles.
+  const areaOf = (cell) => Math.cos((cell.lat * Math.PI) / 180);
+  const globalGap = d3.sum(data.cells, (cell) => gapOf(cell) * areaOf(cell)) / d3.sum(data.cells, areaOf);
   const color = d3.scaleDiverging([-gapLimit, 0, gapLimit], (t) => d3.interpolateRdBu(1 - t));
   const binColor = d3.range(BINS).map((b) => color(-gapLimit + (b / (BINS - 1)) * 2 * gapLimit));
   const binOf = (gap) =>
     Math.max(0, Math.min(BINS - 1, Math.round(((gap + gapLimit) / (2 * gapLimit)) * (BINS - 1))));
 
-  // Grid corners, shared by neighboring squares.
-  const corners = [];
-  for (let j = 0; j <= rows; j++) {
-    for (let i = 0; i <= cols; i++) corners.push([-180 + i * cellLon, -90 + j * cellLat]);
+  // Grid corners, shared by neighboring squares, as points on the unit sphere
+  // (x toward 0°E, y toward 90°E, z toward the north pole), for projectCorners.
+  const cornerCount = (rows + 1) * (cols + 1);
+  const cornerXYZ = new Float64Array(cornerCount * 3);
+  for (let j = 0, k = 0; j <= rows; j++) {
+    const lat = ((-90 + j * cellLat) * Math.PI) / 180;
+    for (let i = 0; i <= cols; i++, k += 3) {
+      const lon = ((-180 + i * cellLon) * Math.PI) / 180;
+      cornerXYZ[k] = Math.cos(lat) * Math.cos(lon);
+      cornerXYZ[k + 1] = Math.cos(lat) * Math.sin(lon);
+      cornerXYZ[k + 2] = Math.sin(lat);
+    }
   }
 
   // Squares grouped by color, split into the half of the world facing the
@@ -332,9 +345,9 @@ function buildHeat(data) {
 
   return {
     cols, rows, cellLon, cellLat, grid,
-    gapLimit, color, binColor, corners, cells, near, far, image,
-    px: new Float32Array(corners.length),
-    py: new Float32Array(corners.length),
+    gapLimit, globalGap, color, binColor, cornerXYZ, cells, near, far, image,
+    px: new Float32Array(cornerCount),
+    py: new Float32Array(cornerCount),
   };
 }
 
@@ -354,8 +367,16 @@ function measure() {
     };
   });
 
+  // The two Earths of the split sit side by side, or one above the other on a tall screen.
+  const titleR = Math.min(w * 0.46, h * 0.43);
+  const tall = h > w;
+  const twinR = Math.min(titleR * 0.7, (tall ? h : w) * 0.2);
+
   layout = {
-    titleR: Math.min(w * 0.46, h * 0.43),
+    titleR,
+    twinR,
+    twinGap: twinR * 1.5, // from the middle of the screen to each Earth's center
+    twinAxis: tall ? [0, 1] : [1, 0],
     maps,
     sideR: Math.min(maps[0].scale * 2 * Math.PI * 0.3, h * 0.34),
     dry: drySlot ? slotBox(drySlot) : null,
@@ -529,6 +550,7 @@ function earthState() {
 
   const a = ease(clamp01(progress - (CIRCA - 1)));      // slide before → Circa 2090
   const b = clamp01(progress - (HEAT - 1));             // Circa 2090 → heatmap
+  const split = ease(clamp01(progress - (QUESTION - 1))) * (1 - a); // two Earths, title → question; merge before Circa
   const move = ease(clamp01(b / 0.5));                  // first half: glide, turn, recolor
   const unroll = ease(clamp01((b - 0.5) / 0.5));        // second half: flatten
   const leave = clamp01(progress - MAP_LAST);           // after the map slides: it moves up and away
@@ -567,16 +589,148 @@ function earthState() {
     unroll,
     heat: heat ? move : 0,
     dim: 0.5 * a * (1 - move),
+    warm: a, // the glow turns orange (it fades out as the globe unrolls)
+    split,
     focus: frame && antarctica && z > 0 ? { cell: antarctica, alpha: z } : null,
     otherMarkers: 1 - z, // zooming into Antarctica: the other markers fade out
   };
 }
 
+/* The split: the title's Earth divides into two smaller ones, a fossil-fueled
+   one and a green one, each glowing in its color (the same colors as the
+   .fossil and .green text). Fossil-fueled comes first, as in the question. */
+const QUESTION = slides.indexOf(document.querySelector("#slide-question"));
+const TWINS = [
+  { side: -1, color: [255, 138, 115], turn: -25, code: "SSP5-8.5" }, // .fossil
+  { side: 1, color: [127, 217, 154], turn: 25, code: "SSP1-2.6" },   // .green
+];
+
+// Hovering one of the two Earths (once fully split) shows its scenario under it.
+let twinSpots = [];    // where each Earth was last drawn, while fully split
+let hoveredTwin = -1;  // the Earth under the pointer, or -1
+
+window.addEventListener("pointermove", (event) => {
+  const i = event.pointerType === "touch" ? -1 : twinSpots.findIndex((t) =>
+    (event.clientX - t.x) ** 2 + (event.clientY - t.y) ** 2 <= t.r * t.r);
+  if (i !== hoveredTwin) {
+    hoveredTwin = i;
+    earthDirty = true;
+  }
+}, { passive: true });
+
+// One of the two Earths, part way (s.split) from the single globe to its own spot.
+function twinState(s, twin) {
+  const t = s.split;
+  const shift = twin.side * layout.twinGap * t;
+  return {
+    ...s,
+    x: s.x + shift * layout.twinAxis[0],
+    y: s.y + shift * layout.twinAxis[1],
+    r: lerp(s.r, layout.twinR, t),
+    lambda: s.lambda + twin.turn * t,
+    aura: t,
+    auraColor: twin.color,
+  };
+}
+
+const ATMOSPHERE = [110, 170, 255]; // the single Earth's blue glow
+const RIM = [160, 205, 255];
+const mix = (from, to, t) => from.map((v, i) => lerp(v, to[i], t));
+const mixRgb = (from, to, t) => mix(from, to, t).map(Math.round).join(", ");
+
+// "Circa 2090": the glow turns a strong orange, a planet running hot.
+const WARM_GLOW = [255, 160, 50];
+const borderColor = d3.interpolateRgb("rgba(225, 240, 220, 0.22)", "rgba(15, 20, 28, 0.45)");
+
+// The glow around a globe: blue on the single Earth, shifting to its own color
+// (s.aura) on each of the two split Earths. It fades as the globe unrolls.
+function drawGlow(s) {
+  const strength = (1 - s.unroll) * (s.glowScale ?? 1);
+  if (strength <= 0) return;
+  const aura = s.aura || 0;
+  const warm = s.warm || 0; // blue → orange, on the way to "Circa 2090"
+  const base = warm ? mix(ATMOSPHERE, WARM_GLOW, warm) : ATMOSPHERE;
+  const color = mixRgb(base, s.auraColor || base, aura);
+  const outer = s.r * lerp(lerp(1.28, 1.4, warm), 1.45, aura);
+
+  const glow = ectx.createRadialGradient(s.x, s.y, s.r * 0.92, s.x, s.y, outer);
+  glow.addColorStop(0, `rgba(${color}, ${strength * lerp(lerp(0.45, 0.6, warm), 0.65, aura)})`);
+  glow.addColorStop(0.33, `rgba(${color}, ${strength * lerp(lerp(0.16, 0.22, warm), 0.22, aura)})`);
+  glow.addColorStop(1, `rgba(${color}, 0)`);
+  ectx.fillStyle = glow;
+  // Kept inside the map's cut (dry-lands slide, while unrolling), like the globe itself.
+  const c = s.clip;
+  const x0 = c ? Math.max(s.x - outer, c.x) : s.x - outer;
+  const y0 = c ? Math.max(s.y - outer, c.y) : s.y - outer;
+  const x1 = c ? Math.min(s.x + outer, c.x + c.w) : s.x + outer;
+  const y1 = c ? Math.min(s.y + outer, c.y + c.h) : s.y + outer;
+  if (x1 > x0 && y1 > y0) ectx.fillRect(x0, y0, x1 - x0, y1 - y0);
+}
+
 function drawEarth() {
   const s = earthState();
-  const round = 1 - s.unroll; // how much it still looks like a ball
-
   ectx.clearRect(0, 0, screenW, screenH);
+
+  const globes = s.split > 0 ? TWINS.map((twin) => twinState(s, twin)) : [s];
+
+  // Glows add up where they overlap. While the two Earths overlap (splitting or
+  // merging), each glow is dimmed so that, fully on top of each other, the two
+  // add up to exactly one Earth's glow.
+  if (globes.length === 2) {
+    const [p, q] = globes;
+    const reach = Math.max(p.r, q.r) * 1.45; // a glow's outer edge
+    const overlap = clamp01(1 - Math.hypot(p.x - q.x, p.y - q.y) / (2 * reach));
+    for (const g of globes) g.glowScale = 1 / (1 + overlap);
+  }
+
+  // The two Earths can be hovered only once they have fully split.
+  twinSpots = s.split > 0.99 ? globes.map(({ x, y, r }) => ({ x, y, r })) : [];
+  if (!twinSpots.length) hoveredTwin = -1;
+
+  ectx.globalCompositeOperation = "lighter"; // overlapping glows add up
+  globes.forEach(drawGlow); // every glow first, so none covers another Earth
+  ectx.globalCompositeOperation = "source-over";
+  if (s.split > 0) drawTwinLabels(globes); // before the Earths, so a label drops out from behind its Earth
+  else labelShow.fill(0);
+  globes.forEach(drawGlobe);
+}
+
+// The scenario name under a hovered Earth: it drops down from behind the Earth
+// (with a small bounce) and slides back up when the pointer leaves.
+const LABEL_IN = 0.45;  // seconds to drop down
+const LABEL_OUT = 0.2;  // seconds to slide back up
+const labelShow = TWINS.map(() => 0); // 0 = hidden behind its Earth, 1 = dropped
+let labelTime = performance.now();
+
+function drawTwinLabels(globes) {
+  const now = performance.now();
+  const dt = Math.min(0.064, (now - labelTime) / 1000);
+  labelTime = now;
+
+  globes.forEach((t, i) => {
+    const showing = i === hoveredTwin;
+    labelShow[i] = reduceMotion
+      ? Number(showing)
+      : clamp01(labelShow[i] + (showing ? dt / LABEL_IN : -dt / LABEL_OUT));
+    if (labelShow[i] <= 0) return;
+    if (labelShow[i] < 1) earthDirty = true; // keep animating
+
+    const drop = d3.easeBackOut.overshoot(2)(labelShow[i]);
+    ectx.save();
+    ectx.globalAlpha = clamp01(labelShow[i] * 2);
+    ectx.font = `600 ${Math.round(Math.max(14, t.r * 0.11))}px ${SANS}`;
+    ectx.textAlign = "center";
+    ectx.textBaseline = "top";
+    ectx.fillStyle = `rgb(${TWINS[i].color.join(", ")})`;
+    ectx.fillText(TWINS[i].code, t.x, t.y + t.r * lerp(0.82, 1.12, drop));
+    ectx.restore();
+  });
+}
+
+// Draws the Earth for one state: a globe, part-way unrolled, or the flat map.
+function drawGlobe(s) {
+  const round = 1 - s.unroll; // how much it still looks like a ball
+  const aura = s.aura || 0;   // how much a split Earth glows in its own color instead of blue
 
   projection
     .morph(s.unroll)
@@ -593,16 +747,6 @@ function drawEarth() {
     ectx.beginPath();
     ectx.rect(s.clip.x, s.clip.y, s.clip.w, s.clip.h);
     ectx.clip();
-  }
-
-  // Atmosphere glow
-  if (round > 0) {
-    const glow = ectx.createRadialGradient(s.x, s.y, s.r * 0.92, s.x, s.y, s.r * 1.28);
-    glow.addColorStop(0, `rgba(110, 170, 255, ${0.45 * round})`);
-    glow.addColorStop(0.35, `rgba(70, 130, 230, ${0.16 * round})`);
-    glow.addColorStop(1, "rgba(40, 90, 200, 0)");
-    ectx.fillStyle = glow;
-    ectx.fillRect(s.x - s.r * 1.3, s.y - s.r * 1.3, s.r * 2.6, s.r * 2.6);
   }
 
   // Natural colors: ocean, grid lines, land
@@ -642,11 +786,14 @@ function drawEarth() {
     ectx.restore();
   }
 
-  // Country borders: light on the natural globe, dark on the heatmap
+  // Country borders: light on the natural globe, dark on the heatmap.
+  // With no heatmap drawn, the land just filled is still the current path, so it is reused.
   if (land) {
-    ectx.beginPath();
-    path(land);
-    ectx.strokeStyle = d3.interpolateRgb("rgba(225, 240, 220, 0.22)", "rgba(15, 20, 28, 0.45)")(s.heat);
+    if (s.heat > 0) {
+      ectx.beginPath();
+      path(land);
+    }
+    ectx.strokeStyle = borderColor(s.heat);
     ectx.lineWidth = lerp(0.5, 0.6, s.heat);
     ectx.stroke();
   }
@@ -683,8 +830,9 @@ function drawEarth() {
   if (!s.frame) {
     ectx.beginPath();
     path(sphere);
-    ectx.strokeStyle = `rgba(160, 205, 255, ${lerp(0.18, 0.35, round)})`;
-    ectx.lineWidth = lerp(1, 1.2, round);
+    const rim = s.warm ? mix(RIM, WARM_GLOW, s.warm) : RIM;
+    ectx.strokeStyle = `rgba(${mixRgb(rim, s.auraColor || rim, aura)}, ${lerp(lerp(0.18, 0.35, round), 0.7, aura)})`;
+    ectx.lineWidth = lerp(lerp(1, 1.2, round), 1.6, aura);
     ectx.stroke();
   }
   if (s.clip) ectx.restore(); // ends the clip to the map's frame
@@ -828,15 +976,45 @@ function drawFlatHeat(s) {
   }
 }
 
-// While it is still a globe or unrolling: each square drawn as its own shape.
-function drawHeatSquares(s, clipAngle) {
-  const { corners, cells, px, py, cols, binColor } = heat;
+// Projects every grid corner to the screen into heat.px / heat.py: the same
+// result as projection(corner) for this state, but done in one tight loop
+// (rotate the point on the sphere, then blend the globe and flat positions).
+// While it is still a globe (no unroll), no trigonometry is needed at all.
+function projectCorners(s) {
+  const { cornerXYZ, px, py } = heat;
+  const dl = (s.lambda * Math.PI) / 180;
+  const dp = (s.phi * Math.PI) / 180;
+  const cosL = Math.cos(dl), sinL = Math.sin(dl);
+  const cosP = Math.cos(dp), sinP = Math.sin(dp);
+  const t = s.unroll;
+  const k = s.r;
 
-  for (let k = 0; k < corners.length; k++) {
-    const p = projection(corners[k]);
-    px[k] = p[0];
-    py[k] = p[1];
+  for (let i = 0, j = 0; i < px.length; i++, j += 3) {
+    const x = cornerXYZ[j], y = cornerXYZ[j + 1], z = cornerXYZ[j + 2];
+    const x1 = x * cosL - y * sinL; // turn around the poles (λ)
+    const y1 = x * sinL + y * cosL;
+    const x2 = x1 * cosP - z * sinP; // tilt (φ)
+    const z2 = z * cosP + x1 * sinP;
+    let u = y1; // the globe (orthographic): the rotated point seen head-on
+    let v = z2;
+    if (t > 0) {
+      const lam = Math.atan2(y1, x2); // the flat map (equirectangular)
+      const phi = Math.asin(Math.max(-1, Math.min(1, z2)));
+      u += t * (lam - u);
+      v += t * (phi - v);
+    }
+    px[i] = s.x + k * u;
+    py[i] = s.y - k * v;
   }
+}
+
+// While it is still a globe or unrolling: each square drawn as its own shape.
+// Squares are filled only (no outline): each is grown by SEAM px on every side
+// so neighbors overlap a little and no hairline gaps show between them.
+const SEAM = 0.4;
+function drawHeatSquares(s, clipAngle) {
+  const { cells, px, py, cols, binColor } = heat;
+  projectCorners(s);
 
   // Skip squares hidden on the far side.
   const lon = (-s.lambda * Math.PI) / 180;
@@ -849,8 +1027,10 @@ function drawHeatSquares(s, clipAngle) {
   // stretched across the whole map while it unrolls; skip any that wide.
   const tooWide = s.r;
 
-  ectx.lineWidth = 0.8; // a thin outline in the same color hides hairline gaps between squares
-  ectx.lineJoin = "round";
+  let mx = 0; // middle of the square being drawn
+  let my = 0;
+  const gx = (c) => px[c] + (px[c] > mx ? SEAM : -SEAM);
+  const gy = (c) => py[c] + (py[c] > my ? SEAM : -SEAM);
 
   // Far half first, so the half facing the viewer ends up on top while unrolling.
   for (const group of [heat.far, heat.near]) {
@@ -867,17 +1047,19 @@ function drawHeatSquares(s, clipAngle) {
         const nw = sw + cols + 1;
         const ne = nw + 1;
         if (Math.abs(px[se] - px[sw]) > tooWide || Math.abs(px[ne] - px[nw]) > tooWide) continue;
-        ectx.moveTo(px[sw], py[sw]);
-        ectx.lineTo(px[se], py[se]);
-        ectx.lineTo(px[ne], py[ne]);
-        ectx.lineTo(px[nw], py[nw]);
+        // Push each corner SEAM px away from the square's middle.
+        mx = (px[sw] + px[se] + px[ne] + px[nw]) / 4;
+        my = (py[sw] + py[se] + py[ne] + py[nw]) / 4;
+        ectx.moveTo(gx(sw), gy(sw));
+        ectx.lineTo(gx(se), gy(se));
+        ectx.lineTo(gx(ne), gy(ne));
+        ectx.lineTo(gx(nw), gy(nw));
         ectx.closePath();
         drew = true;
       }
       if (drew) {
-        ectx.fillStyle = ectx.strokeStyle = binColor[bin];
+        ectx.fillStyle = binColor[bin];
         ectx.fill();
-        ectx.stroke();
       }
     }
   }
@@ -888,9 +1070,34 @@ function drawLegend(heatData) {
   document.querySelectorAll(".heat-legend").forEach((node, i) => drawOneLegend(node, i, heatData));
 }
 
-function drawOneLegend(node, i, { color, gapLimit }) {
+// Redraws just the Your Turn legend (its selected-place mark changes with each pick).
+function drawExploreLegend() {
+  const node = document.querySelector(".explore-map-foot .heat-legend");
+  if (!node || !heat) return;
+  drawOneLegend(node, [...document.querySelectorAll(".heat-legend")].indexOf(node), heat);
+}
+
+// Marks on a legend's scale, each a line through the color bar with a label under it:
+//   data-global-mark:   the global average gap (dark line, under a notch)
+//   data-selected-mark: the place picked on the Your Turn map (white line, like the
+//                       white outline around that square on the map)
+function legendMarks(node, globalGap) {
+  const marks = [];
+  if (node.hasAttribute("data-global-mark")) {
+    marks.push({ value: globalGap, text: `Global average: ${signed(globalGap)}`, line: "#03060d", notch: true });
+  }
+  if (node.hasAttribute("data-selected-mark") && exploreCell && !regionState.regions.length) {
+    const { gap } = lateNumbers(exploreCell);
+    const name = exploreLabel.length > 20 ? `${exploreLabel.slice(0, 19)}…` : exploreLabel;
+    marks.push({ value: gap, text: `${name}: ${signed(gap)}`, line: "#fff", strong: true });
+  }
+  return marks;
+}
+
+function drawOneLegend(node, i, { color, gapLimit, globalGap }) {
   const W = 340;
-  const H = 52;
+  const marks = legendMarks(node, globalGap);
+  const H = node.hasAttribute("data-global-mark") || node.hasAttribute("data-selected-mark") ? 66 : 52;
   const gradientId = `heat-gradient-${i}`;
   const scale = d3.scaleLinear([-toUnit(gapLimit), toUnit(gapLimit)], [10, W - 10]);
   d3.select(node).selectChildren("svg").remove(); // redrawn when the unit changes
@@ -930,6 +1137,53 @@ function drawOneLegend(node, i, { color, gapLimit }) {
     .call((g) => g.select(".domain").remove())
     .call((g) => g.selectAll("line").attr("stroke", "currentColor").attr("stroke-opacity", 0.6))
     .call((g) => g.selectAll("text").attr("fill", "currentColor").attr("font-size", 10));
+
+  // Each mark: a line through the color bar, a short tick under the scale, and its label.
+  const labels = marks.map((m) => {
+    const x = scale(toUnit(m.value));
+    const g = svg.append("g").attr("class", "legend-mark");
+    if (m.notch) {
+      g.append("path")
+        .attr("d", `M${x - 5},12.5 L${x + 5},12.5 L${x},18.5 Z`)
+        .attr("fill", "currentColor");
+    }
+    g.append("line")
+      .attr("x1", x).attr("x2", x)
+      .attr("y1", 17).attr("y2", 31)
+      .attr("stroke", m.line)
+      .attr("stroke-width", 2);
+    g.append("line")
+      .attr("x1", x).attr("x2", x)
+      .attr("y1", 45).attr("y2", 50)
+      .attr("stroke", m.strong ? "#fff" : "currentColor")
+      .attr("stroke-opacity", m.strong ? 0.9 : 0.6);
+    const text = g.append("text")
+      .attr("y", 61)
+      .attr("text-anchor", "middle")
+      .attr("fill", m.strong ? "#fff" : "currentColor")
+      .attr("font-size", 10.5)
+      .attr("font-weight", m.strong ? 700 : 600)
+      .text(m.text);
+    const w = text.node().getComputedTextLength() || m.text.length * 6;
+    return { x, w, text };
+  });
+
+  // Each label sits under its mark, kept inside the legend; two that would
+  // overlap are pushed apart.
+  labels.sort((a, b) => a.x - b.x);
+  for (const l of labels) l.c = Math.min(Math.max(l.x, l.w / 2), W - l.w / 2);
+  if (labels.length === 2) {
+    const [a, b] = labels;
+    const overlap = a.c + a.w / 2 + 10 - (b.c - b.w / 2);
+    if (overlap > 0) {
+      a.c -= overlap / 2;
+      b.c += overlap / 2;
+      const shift = Math.max(0, a.w / 2 - a.c) - Math.max(0, b.c + b.w / 2 - W);
+      a.c += shift;
+      b.c += shift;
+    }
+  }
+  for (const l of labels) l.text.attr("x", l.c);
 }
 
 /* =========================================================
@@ -1044,6 +1298,7 @@ for (const slot of [...mapStops.map((stop) => stop.slot), drySlot].filter(Boolea
    Like the Pick a Place chart: the three scenarios over time, the gap
    between green and fossil-fueled shaded, and dashed global averages.
    The lines draw themselves in as the page scrolls to their slide.
+   Dragging across a chart zooms it to those years (see "Zooming" below).
    ========================================================= */
 
 const SCENARIOS = [
@@ -1078,6 +1333,142 @@ function drawCharts() {
   charts.forEach(drawChart);
 }
 
+/* ----- Zooming a line chart between years -----
+   Drag across a chart to pick a span of years: the chart zooms to it (the
+   y-axis refits to those years). Drag again to zoom further. Double-click,
+   or the "Reset zoom" button, zooms back out. spec.zoom holds the years
+   shown ([from, to]), or null for all of them. */
+const MIN_ZOOM_YEARS = 5;
+
+const fullYears = () => [warmingData.years[0], warmingData.years[warmingData.years.length - 1]];
+
+// The first and last data points to draw for the years shown (one extra on each
+// side, so the lines reach the chart's edges).
+function shownIndices(domain) {
+  const { years } = warmingData;
+  return [
+    Math.max(0, Math.floor(domain[0]) - years[0]),
+    Math.min(years.length - 1, Math.ceil(domain[1]) - years[0]),
+  ];
+}
+
+// The whole year under the pointer, kept within the years shown.
+function yearAt(x, px) {
+  const [a, b] = x.domain();
+  return Math.max(Math.ceil(a), Math.min(Math.floor(b), Math.round(x.invert(px))));
+}
+
+// Glides the chart from the years it shows now to `target` (null: all years).
+function zoomChart(spec, target) {
+  spec.zoomTimer?.stop();
+  const from = spec.zoom || fullYears();
+  const to = target || fullYears();
+  if (reduceMotion) {
+    spec.zoom = target;
+    drawChart(spec);
+    return;
+  }
+  const between = d3.interpolateArray(from, to);
+  spec.zoomTimer = d3.timer((elapsed) => {
+    const t = Math.min(1, elapsed / 450);
+    spec.zoom = t < 1 ? [...between(ease(t))] : target;
+    if (t >= 1) {
+      spec.zoomTimer.stop();
+      spec.zoomTimer = null;
+    }
+    drawChart(spec);
+  });
+}
+
+// A clip that keeps lines inside the plot when zoomed (it leaves room above and
+// below for thick lines). Returns the value for a clip-path attribute.
+function addChartClip(spec, svg, M, w, h) {
+  const clipId = `chart-clip-${spec.kind}`;
+  svg.append("defs").append("clipPath").attr("id", clipId)
+    .append("rect")
+    .attr("x", M.left).attr("y", 0)
+    .attr("width", Math.max(0, w - M.left - M.right)).attr("height", h);
+  return `url(#${clipId})`;
+}
+
+// Adds dragging-to-zoom to a chart's hover area (hitArea), and the
+// "Drag across years to zoom" hint or the "Reset zoom" button.
+// clearHover hides the hover line and tooltip while dragging.
+function addYearBrush(spec, svg, x, M, w, h, hitArea, clearHover) {
+  const plotH = h - M.top - M.bottom;
+  const band = svg.append("rect")
+    .attr("y", M.top).attr("height", Math.max(0, plotH))
+    .attr("fill", "rgba(159, 211, 255, 0.14)")
+    .attr("stroke", "rgba(159, 211, 255, 0.6)")
+    .style("pointer-events", "none")
+    .style("display", "none");
+
+  let start = null;
+  hitArea
+    .style("touch-action", "pan-y") // a vertical swipe still scrolls the page
+    .on("pointerdown.zoom", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault(); // no text selection while dragging
+      start = d3.pointer(event)[0];
+      event.currentTarget.setPointerCapture(event.pointerId);
+    })
+    .on("pointermove.zoom", (event) => {
+      if (start === null) return;
+      const [px] = d3.pointer(event);
+      if (Math.abs(px - start) < 4) return;
+      spec.brushing = true;
+      clearHover();
+      const lo = Math.max(M.left, Math.min(px, start));
+      const hi = Math.min(w - M.right, Math.max(px, start));
+      band.style("display", null).attr("x", lo).attr("width", hi - lo);
+    })
+    .on("pointerup.zoom pointercancel.zoom", (event) => {
+      if (start === null) return;
+      const [px] = d3.pointer(event);
+      const from = start;
+      start = null;
+      spec.brushing = false;
+      band.style("display", "none");
+      if (event.type === "pointercancel" || Math.abs(px - from) < 6) return;
+
+      const [first, last] = fullYears();
+      let a = Math.max(first, Math.round(x.invert(Math.min(px, from))));
+      let b = Math.min(last, Math.round(x.invert(Math.max(px, from))));
+      if (b - a < MIN_ZOOM_YEARS) { // too short: widen around its middle
+        const mid = (a + b) / 2;
+        a = Math.max(first, Math.round(mid - MIN_ZOOM_YEARS / 2));
+        b = Math.min(last, a + MIN_ZOOM_YEARS);
+        a = Math.max(first, b - MIN_ZOOM_YEARS);
+      }
+      zoomChart(spec, a <= first && b >= last ? null : [a, b]);
+    })
+    .on("dblclick.zoom", () => {
+      if (spec.zoom) zoomChart(spec, null);
+    });
+
+  // Top left of the plot, where the lines start low and leave room.
+  const control = svg.append("g").attr("transform", `translate(${M.left + 8}, ${M.top + 6})`);
+  if (spec.zoom) {
+    const label = `Reset zoom (${Math.round(spec.zoom[0])}–${Math.round(spec.zoom[1])})`;
+    control.style("cursor", "pointer").on("click", () => zoomChart(spec, null));
+    const bg = control.append("rect")
+      .attr("height", 20).attr("rx", 10)
+      .attr("fill", "rgba(10, 15, 28, 0.9)")
+      .attr("stroke", "rgba(159, 211, 255, 0.55)");
+    const text = control.append("text")
+      .attr("x", 9).attr("y", 10).attr("dy", "0.35em")
+      .attr("fill", "#9fd3ff").attr("font-size", 10.5).attr("font-weight", 600)
+      .text(label);
+    bg.attr("width", (text.node().getComputedTextLength() || label.length * 6) + 18);
+  } else {
+    control.append("text")
+      .attr("y", 10).attr("dy", "0.35em")
+      .attr("fill", "currentColor").attr("opacity", 0.55).attr("font-size", 10.5)
+      .style("pointer-events", "none")
+      .text("Drag across years to zoom");
+  }
+}
+
 function drawChart(spec) {
   // Last slide with regions traced: the chart compares the regions instead.
   if (spec.kind === "explore" && regionsTraced()) return drawRegionChart(spec);
@@ -1099,9 +1490,12 @@ function drawChart(spec) {
     .attr("height", h)
     .attr("aria-hidden", "true");
 
-  const x = d3.scaleLinear([years[0], years[years.length - 1]], [M.left, w - M.right]);
-  // The y-axis fits this square's lines, the global lines, and 0.
-  const values = SCENARIOS.flatMap((s) => cell[s.key]).concat(global.ssp126, global.ssp585, [0]);
+  const domain = spec.zoom || fullYears();
+  const [i0, i1] = shownIndices(domain);
+  const shown = (list) => list.slice(i0, i1 + 1);
+  const x = d3.scaleLinear(domain, [M.left, w - M.right]);
+  // The y-axis fits this square's lines, the global lines, and 0, over the years shown.
+  const values = SCENARIOS.flatMap((s) => shown(cell[s.key])).concat(shown(global.ssp126), shown(global.ssp585), [0]);
   // yAxis is in the shown unit; y takes °C values.
   const yAxis = d3.scaleLinear().domain(d3.extent(values, toUnit)).range([h - M.bottom, M.top]).nice();
   const y = (v) => yAxis(toUnit(v));
@@ -1141,13 +1535,16 @@ function drawChart(spec) {
     .attr("y1", y(0)).attr("y2", y(0))
     .attr("stroke", "rgba(255, 255, 255, 0.35)");
 
-  // Parts that fade in, and lines that draw in
+  // Parts that fade in, and lines that draw in (kept inside the plot when zoomed)
+  const clip = addChartClip(spec, svg, M, w, h);
   const gapBand = svg.append("path")
+    .attr("clip-path", clip)
     .attr("d", band(cell.ssp126.map((v, i) => [v, cell.ssp585[i]])))
     .attr("fill", "#ff8a73")
     .attr("fill-opacity", 0.18);
 
   const globals = svg.append("g")
+    .attr("clip-path", clip)
     .selectAll("path")
     .data(GLOBAL_KEYS)
     .join("path")
@@ -1159,6 +1556,7 @@ function drawChart(spec) {
     .attr("stroke-dasharray", "4 4");
 
   const series = svg.append("g")
+    .attr("clip-path", clip)
     .selectAll("path")
     .data(SCENARIOS)
     .join("path")
@@ -1169,8 +1567,9 @@ function drawChart(spec) {
     .attr("stroke-linejoin", "round")
     .attr("stroke-linecap", "round");
 
-  // Names at the end of each line, pushed apart so they don't overlap
-  const ends = SCENARIOS.map((s) => ({ s, y: y(cell[s.key][cell[s.key].length - 1]) }))
+  // Names at the end of each line (the last year shown), pushed apart so they don't overlap
+  const endYear = Math.min(years.length - 1, Math.round(domain[1]) - years[0]);
+  const ends = SCENARIOS.map((s) => ({ s, y: y(cell[s.key][endYear]) }))
     .sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
   const labels = svg.append("g")
@@ -1200,15 +1599,21 @@ function drawChart(spec) {
     .attr("stroke-width", 1.5)
     .style("display", "none");
 
-  svg.append("rect")
+  const hideHover = () => {
+    rule.style("display", "none");
+    dots.style("display", "none");
+    hideMapTooltip();
+  };
+  const hitArea = svg.append("rect")
     .attr("x", M.left).attr("y", M.top)
     .attr("width", Math.max(0, w - M.left - M.right))
     .attr("height", Math.max(0, h - M.top - M.bottom))
     .attr("fill", "transparent")
     .style("cursor", "crosshair")
     .on("pointermove pointerdown", (event) => {
+      if (spec.brushing) return;
       const [px] = d3.pointer(event);
-      const year = Math.max(years[0], Math.min(years[years.length - 1], Math.round(x.invert(px))));
+      const year = yearAt(x, px);
       const i = year - years[0];
       rule.attr("x1", x(year)).attr("x2", x(year)).style("display", null);
       dots.attr("cx", x(year)).attr("cy", (s) => y(cell[s.key][i])).style("display", null);
@@ -1223,11 +1628,8 @@ function drawChart(spec) {
         <div class="tt-row"><span style="color:var(--on-dark-muted)">Global gap</span><span>${signed(global.ssp585[i] - global.ssp126[i])}</span></div>`;
       placeTooltip(event);
     })
-    .on("pointerleave", () => {
-      rule.style("display", "none");
-      dots.style("display", "none");
-      hideMapTooltip();
-    });
+    .on("pointerleave", hideHover);
+  addYearBrush(spec, svg, x, M, w, h, hitArea, hideHover);
 
   spec.legend.innerHTML =
     SCENARIOS.map((s) =>
@@ -1928,6 +2330,7 @@ function renderExplore() {
   const spec = charts.find((c) => c.kind === "explore");
   if (spec) drawChart(spec);
   drawExplore();
+  drawExploreLegend(); // moves the selected place's mark on the legend
 }
 
 // Picks a place by click or "Jump to". The traced regions are cleared, so the
@@ -1994,8 +2397,12 @@ function drawRegionChart(spec) {
         { i, values: d.ssp126, dashed: true },
       ]);
 
-  const x = d3.scaleLinear([years[0], years[years.length - 1]], [M.left, w - M.right]);
-  const all = lines.flatMap((l) => l.values).concat(showGap ? worldGap : [], [0]);
+  const domain = spec.zoom || fullYears();
+  const [i0, i1] = shownIndices(domain);
+  const shown = (list) => list.slice(i0, i1 + 1);
+  const x = d3.scaleLinear(domain, [M.left, w - M.right]);
+  // The y-axis fits the lines over the years shown.
+  const all = lines.flatMap((l) => shown(l.values)).concat(showGap ? shown(worldGap) : [], [0]);
   const yAxis = d3.scaleLinear().domain(d3.extent(all, toUnit)).range([h - M.bottom, M.top]).nice();
   const y = (v) => yAxis(toUnit(v));
   const line = d3.line().x((_, k) => x(years[k])).y((v) => y(v));
@@ -2019,12 +2426,13 @@ function drawRegionChart(spec) {
 
   const fades = [];
   const series = [];
+  const plot = svg.append("g").attr("clip-path", addChartClip(spec, svg, M, w, h)); // lines stay inside when zoomed
   if (showGap) {
-    fades.push(svg.append("path").attr("d", line(worldGap)).attr("fill", "none")
+    fades.push(plot.append("path").attr("d", line(worldGap)).attr("fill", "none")
       .attr("stroke", "rgba(200, 210, 225, 0.6)").attr("stroke-width", 1.5).attr("stroke-dasharray", "5 4").node());
   }
   for (const l of lines) {
-    const path = svg.append("path").attr("d", line(l.values)).attr("fill", "none")
+    const path = plot.append("path").attr("d", line(l.values)).attr("fill", "none")
       .attr("stroke", REGION_COLORS[l.i])
       .attr("stroke-width", l.dashed ? 2 : 2.5)
       .attr("stroke-dasharray", l.dashed ? "6 4" : null)
@@ -2032,9 +2440,10 @@ function drawRegionChart(spec) {
     (l.dashed ? fades : series).push(path); // dashed lines fade in; solid ones draw in
   }
 
-  // Number tags at the end of each region's main line, pushed apart if they meet
+  // Number tags at the end of each region's main line (the last year shown), pushed apart if they meet
+  const endYear = Math.min(years.length - 1, Math.round(domain[1]) - years[0]);
   const ends = lines.filter((l) => !l.dashed)
-    .map((l) => ({ i: l.i, y: y(l.values[l.values.length - 1]) }))
+    .map((l) => ({ i: l.i, y: y(l.values[endYear]) }))
     .sort((p, q) => p.y - q.y);
   for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 18);
   ends.forEach(({ i, y: ey }) => {
@@ -2052,13 +2461,19 @@ function drawRegionChart(spec) {
     .attr("r", 4).attr("fill", (l) => REGION_COLORS[l.i])
     .attr("stroke", "#0a0f1c").attr("stroke-width", 1.5).style("display", "none");
 
-  svg.append("rect")
+  const hideHover = () => {
+    rule.style("display", "none");
+    dots.style("display", "none");
+    hideMapTooltip();
+  };
+  const hitArea = svg.append("rect")
     .attr("x", M.left).attr("y", M.top)
     .attr("width", Math.max(0, w - M.left - M.right)).attr("height", Math.max(0, h - M.top - M.bottom))
     .attr("fill", "transparent").style("cursor", "crosshair")
     .on("pointermove pointerdown", (event) => {
+      if (spec.brushing) return;
       const [px] = d3.pointer(event);
-      const year = Math.max(years[0], Math.min(years[years.length - 1], Math.round(x.invert(px))));
+      const year = yearAt(x, px);
       const k = year - years[0];
       rule.attr("x1", x(year)).attr("x2", x(year)).style("display", null);
       dots.attr("cx", x(year)).attr("cy", (l) => y(l.values[k])).style("display", null);
@@ -2076,11 +2491,8 @@ function drawRegionChart(spec) {
       mapTooltip.innerHTML = `<div class="tt-place"><strong>${year}</strong> <span>10-year average</span></div>${rows}`;
       placeTooltip(event);
     })
-    .on("pointerleave", () => {
-      rule.style("display", "none");
-      dots.style("display", "none");
-      hideMapTooltip();
-    });
+    .on("pointerleave", hideHover);
+  addYearBrush(spec, svg, x, M, w, h, hitArea, hideHover);
 
   const regionKeys = areas.map((_, i) =>
     `<span><i class="swatch" style="color:${REGION_COLORS[i]}"></i>Region ${i + 1}</span>`).join("");

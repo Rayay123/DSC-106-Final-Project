@@ -108,7 +108,8 @@
           role="img"
           aria-label="World map of extra warming by 2091–2100 in a fossil-fueled, high-emissions future (SSP5-8.5) compared with a green, low-emissions one (SSP1-2.6). Most of the world is red, meaning warmer; the largest gaps are near the poles, and a small patch of the North Atlantic is blue.">
           <div class="map-slot"></div>
-          <figcaption class="heat-legend">
+          <!-- data-global-mark: main.js marks the global average gap on this legend's scale -->
+          <figcaption class="heat-legend" data-global-mark>
             <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
           </figcaption>
         </figure>
@@ -128,7 +129,8 @@
           role="img"
           aria-label="The same world map of extra warming by 2091–2100 in a fossil-fueled future compared with a green one.">
           <div class="map-slot"></div>
-          <figcaption class="heat-legend">
+          <!-- Marked like slide 2's legend, so the two line up and the map holds still -->
+          <figcaption class="heat-legend" data-global-mark>
             <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
           </figcaption>
         </figure>
@@ -440,7 +442,8 @@
                 <button type="button" class="explore-reset" hidden>Reset zoom (Esc)</button>
               </div>
               <figcaption class="explore-map-foot">
-                <div class="heat-legend"></div>
+                <!-- Marks the global average and the selected place on the scale (main.js) -->
+                <div class="heat-legend" data-global-mark data-selected-mark></div>
                 <label class="explore-toggle">
                   <input type="checkbox" class="explore-show-alerts" checked />
                   Show alert markers
