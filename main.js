@@ -223,14 +223,17 @@ const graticule = d3.geoGraticule10();
 const sphere = { type: "Sphere" };
 
 // Hides the far side of the globe. The clip widens as the globe unrolls.
-// Countries are also cut at the 180° line, so shapes that cross it (Russia,
-// Fiji) don't smear across the map while it flattens.
+// While unrolling, shapes are also cut at the line opposite the map's middle,
+// so ones that cross it (Russia, Fiji) don't smear across the map as it flattens.
+// The round globe gets only the edge clip: there the globe's edge runs through
+// both poles of the view, and the extra cut would draw stray straight lines
+// across the globe (faint, in the border color).
 let clipNow = null;
 function setClip(angle) {
   if (angle === clipNow) return;
   clipNow = angle;
   const circle = d3.geoClipCircle((angle * Math.PI) / 180);
-  projection.preclip((sink) => circle(d3.geoClipAntimeridian(sink)));
+  projection.preclip(angle <= 90 ? circle : (sink) => circle(d3.geoClipAntimeridian(sink)));
 }
 
 let land = null;
