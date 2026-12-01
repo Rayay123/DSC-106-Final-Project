@@ -1383,6 +1383,37 @@ function zoomChart(spec, target) {
   });
 }
 
+// Glides a chart's lines from the place it shows now (`from`) to `to`: each
+// frame draws values partway between them, so the lines, the shaded gap, the
+// end labels and the y-axis all move together. spec.morph holds the in-between
+// values while it runs (drawChart draws them in place of the target's).
+const MORPH_MS = 650;
+
+function morphChart(spec, from, to) {
+  spec.morphTimer?.stop();
+  spec.morphTimer = null;
+  spec.morph = null;
+  if (reduceMotion || !from || !to || from === to) {
+    drawChart(spec);
+    return;
+  }
+  const keys = SCENARIOS.map((s) => s.key);
+  spec.morphTimer = d3.timer((elapsed) => {
+    const t = Math.min(1, elapsed / MORPH_MS);
+    if (t < 1) {
+      const e = ease(t);
+      spec.morph = Object.fromEntries(keys.map((k) =>
+        [k, to[k].map((v, i) => from[k][i] + (v - from[k][i]) * e)]
+      ));
+    } else {
+      spec.morph = null;
+      spec.morphTimer.stop();
+      spec.morphTimer = null;
+    }
+    drawChart(spec);
+  });
+}
+
 // A clip that keeps lines inside the plot when zoomed (it leaves room above and
 // below for thick lines). Returns the value for a clip-path attribute.
 function addChartClip(spec, svg, M, w, h) {
@@ -1483,7 +1514,10 @@ function drawChart(spec) {
   if (!w || !h) return;
 
   const { years, global } = warmingData;
-  const { cell, place } = target;
+  const { place } = target;
+  // Mid-glide between two places (see morphChart): draw the in-between values.
+  const cell = spec.morph || target.cell;
+  spec.drawnCell = cell; // where the next glide starts from
   const compact = w < 420;
   const M = { top: 22, right: compact ? 80 : 92, bottom: 26, left: 40 };
 
@@ -1669,8 +1703,9 @@ function setDryRegion(label) {
 for (const button of regionButtons) {
   button.addEventListener("click", () => {
     setDryRegion(button.dataset.region);
+    // The chart's lines glide over from the place shown before (see morphChart).
     const spec = charts.find((c) => c.kind === "dry");
-    if (spec) drawChart(spec);
+    if (spec) morphChart(spec, spec.drawnCell, dryCell);
   });
 }
 
@@ -2330,8 +2365,13 @@ function renderExplore() {
   if (chartViewPicker) chartViewPicker.hidden = !regions.length;
   regionBadge.textContent = regions.length === 1 ? "1 region" : `${regions.length} regions`;
 
+  // A newly picked place: the chart's lines glide over from the last place shown.
   const spec = charts.find((c) => c.kind === "explore");
-  if (spec) drawChart(spec);
+  if (spec && !regions.length && spec.drawnCell && spec.drawnCell !== exploreCell) {
+    morphChart(spec, spec.drawnCell, exploreCell);
+  } else if (spec) {
+    drawChart(spec);
+  }
   drawExplore();
   drawExploreLegend(); // moves the selected place's mark on the legend
 }
@@ -2380,6 +2420,13 @@ function drawRegionChart(spec) {
   const w = chartBox.clientWidth;
   const h = chartBox.clientHeight;
   if (!w || !h) return;
+
+  // No place's lines are shown now: stop any glide between places, and start
+  // the next picked place fresh rather than gliding from an old one.
+  spec.morphTimer?.stop();
+  spec.morphTimer = null;
+  spec.morph = null;
+  spec.drawnCell = null;
 
   const { years, global } = warmingData;
   const areas = regionState.regions.map((region) => region.data);
