@@ -958,178 +958,6 @@ h1, h2 {
   .dry-svg .haze { animation: none; opacity: 0.5; }
 }
 
-/* ---------- Slide 6, second beat: the orca ---------- */
-
-/* The copies of the "So what?" slides (orca, fire) show their cards straight away
-   (no slide-in), so swapping to them looks like nothing changed. */
-.slide-beat .animal {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-/* A card the orca has eaten (or the bear, once out of hearts) */
-.slide-orca .animal.is-eaten { visibility: hidden; }
-
-/* The polar bear's hearts, top right of its card, shown when the hits start */
-.slide-orca .animal { position: relative; }
-
-.bear-hearts {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.75rem;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-.bear-hearts.is-shown { opacity: 1; }
-
-.pixel-heart {
-  display: block;
-  width: 18px;
-  height: 16px;
-  shape-rendering: crispEdges;
-  /* a 1px black outline, pixel style */
-  filter:
-    drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000)
-    drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
-}
-.pixel-heart .heart-fill { fill: #e3262f; }
-.pixel-heart .heart-shine { fill: #ffb3b3; }
-.pixel-heart.is-empty .heart-fill { fill: #2b1d24; }
-.pixel-heart.is-empty .heart-shine { fill: #2b1d24; }
-
-/* Red flash over the card on each hit */
-.bear-flash {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgba(255, 40, 40, 0.55);
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* "-1 ♥" that floats up on each hit */
-.damage-pop {
-  position: absolute;
-  top: 0.4rem;
-  right: 4.6rem;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: #ff4a3d;
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 1.05rem;
-  font-weight: 800;
-  text-shadow: 2px 2px 0 #000;
-  pointer-events: none;
-}
-.damage-pop .pixel-heart { width: 14px; height: 12px; }
-
-.orca-swim {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  opacity: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
-}
-.orca-swim svg { display: block; width: 100%; height: auto; }
-
-/* The mouth opens and shuts from its back corner */
-.orca-mouth {
-  transform-box: fill-box;
-  transform-origin: 100% 50%;
-}
-
-/* ---------- Slide 9, second beat: the fire ---------- */
-
-/* The burning edge. Each card is masked by a band that is solid above and clear
-   below; main.js slides the band up (mask-position 0% → 100%), so the card is
-   eaten away from the bottom. The mask is 3× the card's height: at 0% the card
-   sees only the solid part, at 100% only the clear part. */
-.slide-fire .animal {
-  -webkit-mask-image: linear-gradient(to bottom, #000 33.3%, transparent 40%);
-  mask-image: linear-gradient(to bottom, #000 33.3%, transparent 40%);
-  -webkit-mask-size: 100% 300%;
-  mask-size: 100% 300%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: 0% 0%;
-  mask-position: 0% 0%;
-}
-
-.slide-fire .animal.is-eaten { visibility: hidden; }
-
-/* Flames and embers sit over each card (placed by main.js) */
-.burn-overlay {
-  position: absolute;
-  z-index: 3;
-  pointer-events: none;
-}
-
-/* A row of flames whose bottom rides on the burning edge */
-.burn-flames {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -46px;
-  height: 46px;
-  opacity: 0;
-  transform-origin: 50% 100%;
-}
-
-/* Glow under the flames */
-.burn-flames::after {
-  content: "";
-  position: absolute;
-  left: -6%;
-  right: -6%;
-  bottom: -14px;
-  height: 30px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 150, 40, 0.55), rgba(255, 80, 20, 0) 70%);
-  filter: blur(4px);
-}
-
-.flame {
-  position: absolute;
-  bottom: 0;
-  width: calc(26px * var(--size, 1));
-  height: calc(46px * var(--size, 1));
-  margin-left: calc(-13px * var(--size, 1));
-  border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
-  background: radial-gradient(ellipse at 50% 85%,
-    #fff6b0 0%, #ffd23a 25%, #ff8a1f 55%, rgba(230, 50, 20, 0.85) 75%, rgba(200, 30, 10, 0) 100%);
-  filter: blur(1px);
-  mix-blend-mode: screen;
-  transform-origin: 50% 100%;
-  animation: flicker 0.45s ease-in-out infinite alternate;
-}
-
-@keyframes flicker {
-  0%   { transform: scale(1, 1) rotate(-3deg); }
-  50%  { transform: scale(0.9, 1.2) rotate(2deg); }
-  100% { transform: scale(1.05, 0.9) rotate(-1deg); }
-}
-
-.ember {
-  position: absolute;
-  top: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #ffc35a;
-  box-shadow: 0 0 6px 2px rgba(255, 120, 30, 0.8);
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flame { animation: none; }
-}
-
 /* ---------- Slide 6: So what? ---------- */
 
 .sowhat-title {
@@ -1160,7 +988,7 @@ h1, h2 {
   line-height: 1.2;
 }
 
-/* The animals: they come in one after another when the slide is reached */
+/* The cards */
 .animal-list {
   display: grid;
   gap: 0.7rem;
@@ -1177,17 +1005,7 @@ h1, h2 {
   border: 1px solid rgba(180, 191, 205, 0.18);
   border-radius: 10px;
   background: rgba(10, 15, 28, 0.55);
-  opacity: 0;
-  transform: translateX(24px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
 }
-
-.slide-sowhat.is-reached .animal { opacity: 1; transform: none; }
-.slide-sowhat.is-reached .animal:nth-child(1) { transition-delay: 0.1s; }
-.slide-sowhat.is-reached .animal:nth-child(2) { transition-delay: 0.25s; }
-.slide-sowhat.is-reached .animal:nth-child(3) { transition-delay: 0.4s; }
-.slide-sowhat.is-reached .animal:nth-child(4) { transition-delay: 0.55s; }
-.slide-sowhat.is-reached .animal:nth-child(5) { transition-delay: 0.7s; }
 
 .animal-icon {
   flex: none;
@@ -1215,11 +1033,6 @@ h1, h2 {
   vertical-align: 0.1rem;
 }
 .animal p { margin: 0; color: var(--on-dark-muted); font-size: 0.92rem; }
-
-@media (prefers-reduced-motion: reduce) {
-  .animal { transform: none; transition: opacity 0.3s ease; }
-  .slide-sowhat.is-reached .animal { transition-delay: 0s; }
-}
 
 /* Slide 3: one statement, larger */
 .slide-statement .heat-text h2 {
