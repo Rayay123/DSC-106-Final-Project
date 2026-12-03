@@ -373,13 +373,25 @@ function measure() {
   // The two Earths of the split sit side by side, or one above the other on a tall screen.
   const titleR = Math.min(w * 0.46, h * 0.43);
   const tall = h > w;
-  const twinR = Math.min(titleR * 0.7, (tall ? h : w) * 0.2);
+  let twinR = Math.min(titleR * 0.7, (tall ? h : w) * 0.2);
+  let twinGap = twinR * 1.5; // from the middle of the screen to each Earth's center
+  if (tall) {
+    // Stacked, the Earths must fit above and below the slides' centered text,
+    // each with room on its outer side for its label (see drawTwinLabels),
+    // so that neither the text nor the screen edge hides it.
+    const textH = Math.max(0, ...twinTextBoxes.map((el) => el.offsetHeight));
+    const band = (h - textH) / 2 - 12; // free space above (and below) the text
+    // The band holds a whole Earth (2r) plus its label past the outer edge.
+    twinR = Math.max(36, Math.min(twinR, w * 0.42, band / (2 + TWIN_LABEL_REACH)));
+    twinGap = textH / 2 + 12 + twinR; // inner edge just clear of the text
+  }
 
   layout = {
     titleR,
     twinR,
-    twinGap: twinR * 1.5, // from the middle of the screen to each Earth's center
+    twinGap,
     twinAxis: tall ? [0, 1] : [1, 0],
+    twinLabelOut: tall, // stacked: labels go on the outer side (up for the top Earth)
     maps,
     sideR: Math.min(maps[0].scale * 2 * Math.PI * 0.3, h * 0.34),
     dry: drySlot ? slotBox(drySlot) : null,
@@ -611,6 +623,10 @@ const TWINS = [
 // Hovering one of the two Earths (once fully split) shows its scenario under it.
 let twinSpots = [];    // where each Earth was last drawn, while fully split
 let hoveredTwin = -1;  // the Earth under the pointer, or -1
+// The text on the slides where the Earths are split (kept clear when stacked).
+const twinTextBoxes = [...document.querySelectorAll("#slide-question .title-inner, #slide-compare .title-inner")];
+// How far a dropped label reaches past its Earth's edge, in Earth radii.
+const TWIN_LABEL_REACH = 0.3;
 
 window.addEventListener("pointermove", (event) => {
   const i = event.pointerType === "touch" ? -1 : twinSpots.findIndex((t) =>
@@ -723,9 +739,12 @@ function drawTwinLabels(globes) {
     ectx.globalAlpha = clamp01(labelShow[i] * 2);
     ectx.font = `600 ${Math.round(Math.max(14, t.r * 0.11))}px ${SANS}`;
     ectx.textAlign = "center";
-    ectx.textBaseline = "top";
+    // Normally under its Earth. Stacked on a tall screen, the top Earth's label
+    // rises above it instead, so it doesn't land in the text between them.
+    const up = layout.twinLabelOut && TWINS[i].side < 0;
+    ectx.textBaseline = up ? "bottom" : "top";
     ectx.fillStyle = `rgb(${TWINS[i].color.join(", ")})`;
-    ectx.fillText(TWINS[i].code, t.x, t.y + t.r * lerp(0.82, 1.12, drop));
+    ectx.fillText(TWINS[i].code, t.x, t.y + (up ? -1 : 1) * t.r * lerp(0.82, 1.12, drop));
     ectx.restore();
   });
 }

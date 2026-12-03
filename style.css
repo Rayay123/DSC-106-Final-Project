@@ -1422,3 +1422,26 @@ h1, h2 {
   .explore-head { padding-right: 0; padding-top: 2.2rem; }
   .slide-explore .explore-grid { overflow-y: visible; }
 }
+
+/* ---------- Map + chart slides in narrow windows ----------
+   The chart's svg is drawn at a fixed pixel width. Taken out of the flow, it
+   can't hold its column open, so the chart shrinks with the window instead of
+   sliding over the small map and its legend. Grid columns may also shrink
+   below their content's width. */
+.heat-layout > * { min-width: 0; }
+.chart-box svg { position: absolute; top: 0; left: 0; }
+
+/* One column: keep the small map small and the chart shorter, so the text,
+   map and chart all fit on one screen. */
+@media (max-width: 860px) {
+  .slide-antarctica .heat-layout { gap: 0.75rem; }
+  .slide-antarctica .heat-text h2 { font-size: clamp(1.4rem, 4.5vw, 1.9rem); }
+  .slide-antarctica .heat-caption { margin-top: 0.5rem; font-size: 0.88rem; }
+  .slide-antarctica .heat-figure {
+    width: min(100%, 380px);
+    margin: 0.75rem auto 0;
+  }
+  .slide-antarctica .chart-box { height: clamp(200px, 32vh, 340px); }
+  .slide-antarctica .chart-legend { margin-top: 0.35rem; font-size: 0.72rem; }
+  .slide-antarctica .chart-panel .heat-source { margin-top: 0.3rem; font-size: 0.72rem; }
+}
