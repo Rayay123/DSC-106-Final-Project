@@ -1965,6 +1965,7 @@ const REGION_COLORS = ["#8b5cf6", "#f59e0b"]; // region 1 (violet), region 2 (am
 const MAX_REGIONS = 2;
 const CLICK_MOVE = 5;         // px: a press that moves less than this is a click, not a trace
 const MIN_REGION_AREA = 80;   // px²: smaller traces are ignored
+const MIN_LOOP_AREA = 400;    // px²: a smaller loop where the line crosses itself is a wobble, not the region
 const TRACE_STEP = 3;         // px: how far the pointer moves before the trace adds a point
 
 // Science notes, from the Pick a Place prototype's notes (with their sources).
@@ -2610,6 +2611,35 @@ function extendTrace(event) {
   drawExplore();
 }
 
+// Where segments a→b and c→d cross, or null.
+function segmentCrossing(a, b, c, d) {
+  const rx = b[0] - a[0], ry = b[1] - a[1];
+  const sx = d[0] - c[0], sy = d[1] - c[1];
+  const denom = rx * sy - ry * sx;
+  if (denom === 0) return null; // parallel
+  const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / denom;
+  const u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / denom;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return [a[0] + t * rx, a[1] + t * ry];
+}
+
+// The first closed loop along a traced line: walking the line from its start,
+// the first place it crosses an earlier part of itself. The loop runs from that
+// crossing, along the line, back to the crossing; the tail before it and
+// anything drawn after it are dropped. Loops too small to be a region (a
+// wobble of the hand) are skipped. Returns null if the line never closes.
+function firstLoop(pts) {
+  for (let j = 2; j < pts.length - 1; j++) {
+    for (let i = 0; i < j - 1; i++) {
+      const cross = segmentCrossing(pts[i], pts[i + 1], pts[j], pts[j + 1]);
+      if (!cross) continue;
+      const loop = [cross, ...pts.slice(i + 1, j + 1)];
+      if (loop.length >= 3 && Math.abs(d3.polygonArea(loop)) >= MIN_LOOP_AREA) return loop;
+    }
+  }
+  return null;
+}
+
 function finishTrace(event) {
   regionState.pointers.delete(event.pointerId);
   const trace = regionState.trace;
@@ -2626,11 +2656,15 @@ function finishTrace(event) {
     return;
   }
 
+  // If the line crossed itself, the region is the loop it closed; the rest is
+  // dropped. Otherwise a straight line from the end back to the start closes it.
+  const outline = firstLoop(trace.points) || trace.points;
+
   // Too small to be a region: ignore it.
-  if (trace.points.length < 3 || Math.abs(d3.polygonArea(trace.points)) < MIN_REGION_AREA) return drawExplore();
+  if (outline.length < 3 || Math.abs(d3.polygonArea(outline)) < MIN_REGION_AREA) return drawExplore();
 
   // Keep the outline as longitude/latitude, so it stays put when the map zooms.
-  const points = trace.points.map(exploreLonLat).filter(Boolean).map((p) => [p.lon, p.lat]);
+  const points = outline.map(exploreLonLat).filter(Boolean).map((p) => [p.lon, p.lat]);
   if (points.length < 3) return drawExplore();
   const data = regionData(points);
   if (!data) return drawExplore();
