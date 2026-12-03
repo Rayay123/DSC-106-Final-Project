@@ -2604,7 +2604,7 @@ function renderExploreStats(place, regions) {
     const bigger = numbers[0].gap > numbers[1].gap ? 1 : 2;
     sentence = diff < 0.1
       ? `Both regions face about the same gap. Worldwide it is ${signed(globalGap)}.`
-      : `Region ${bigger}'s gap is ${toUnit(diff).toFixed(1)}${unitSym()} bigger. Worldwide the gap is ${signed(globalGap)}.`;
+      : `${regionLabel(bigger - 1)}'s gap is ${toUnit(diff).toFixed(1)}${unitSym()} bigger. Worldwide the gap is ${signed(globalGap)}.`;
   }
   exploreStats.classList.add("is-compare");
   exploreStats.innerHTML = `
@@ -2615,6 +2615,10 @@ function renderExploreStats(place, regions) {
     ${rows}
     <p class="explore-compare">${sentence}</p>`;
 }
+
+// What to call region i in sentences, tooltips and legends: its name if it
+// came from a "Try:" button, otherwise "Region 1" / "Region 2".
+const regionLabel = (i) => regionState.regions[i]?.name || `Region ${i + 1}`;
 
 // A traced region's name: the countries covering most of it (by area), or the
 // water at its middle when it holds no land.
@@ -2642,6 +2646,8 @@ const EXPLORE_PRESETS = {
   "sahara-amazon": [{ name: "Sahara", points: lonLatBox(-12, 16, 32, 30) }, { name: "Amazon", points: lonLatBox(-74, -12, -50, 2) }],
   "arctic-tropics": [{ name: "Arctic", points: lonLatBox(-179.9, 66.5, 179.9, 85) }, { name: "Tropics", points: lonLatBox(-179.9, -23.4, 179.9, 23.4) }],
   "europe-us": [{ name: "Europe", points: lonLatBox(-10, 36, 30, 60) }, { name: "Contiguous U.S.", points: lonLatBox(-124, 30, -70, 48) }],
+  // The North Atlantic "warming hole" (the blue patch) against the Southern Ocean.
+  "atlantic-southern": [{ name: "North Atlantic", points: lonLatBox(-50, 45, -15, 62) }, { name: "Southern Ocean", points: lonLatBox(-179.9, -65, 179.9, -50) }],
 };
 document.querySelectorAll(".explore-try [data-preset]").forEach((button) => {
   button.addEventListener("click", () => {
@@ -2856,11 +2862,11 @@ function drawRegionChart(spec) {
       const swatch = (i) => `<i class="tt-swatch" style="background:${REGION_COLORS[i]}"></i>`;
       const rows = showGap
         ? areas.map((d, i) =>
-            `<div class="tt-row"><span>${swatch(i)}Region ${i + 1} gap</span><strong>${signed(d.ssp585[k] - d.ssp126[k])}</strong></div>`
+            `<div class="tt-row"><span>${swatch(i)}${regionLabel(i)} gap</span><strong>${signed(d.ssp585[k] - d.ssp126[k])}</strong></div>`
           ).join("") +
           `<div class="tt-row"><span style="color:var(--on-dark-muted)">World gap</span><span>${signed(worldGap[k])}</span></div>`
         : areas.map((d, i) => `
-            <div class="tt-row tt-gap"><span>${swatch(i)}Region ${i + 1}</span><span></span></div>
+            <div class="tt-row tt-gap"><span>${swatch(i)}${regionLabel(i)}</span><span></span></div>
             <div class="tt-row"><span class="fossil">Fossil-fueled</span><strong>${signed(d.ssp585[k])}</strong></div>
             <div class="tt-row"><span class="green">Green</span><strong>${signed(d.ssp126[k])}</strong></div>`
           ).join("");
@@ -2871,7 +2877,7 @@ function drawRegionChart(spec) {
   addYearBrush(spec, svg, x, M, w, h, hitArea, hideHover);
 
   const regionKeys = areas.map((_, i) =>
-    `<span><i class="swatch" style="color:${REGION_COLORS[i]}"></i>Region ${i + 1}</span>`).join("");
+    `<span><i class="swatch" style="color:${REGION_COLORS[i]}"></i>${regionLabel(i)}</span>`).join("");
   spec.legend.innerHTML = showGap
     ? regionKeys + `<span><i class="swatch dashed" style="color:rgba(200, 210, 225, 0.8)"></i>World</span>`
     : regionKeys + `<span><i class="swatch"></i>Fossil-fueled</span><span><i class="swatch dashed"></i>Green</span>`;

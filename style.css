@@ -1336,3 +1336,11 @@ h1, h2 {
 
 /* A short source link at the end of a caption (dry-lands slide) */
 .caption-source { color: #9fd3ff; font-size: 0.8em; white-space: nowrap; }
+
+/* The header's right side may shrink (the rule above keeps header items from
+   shrinking), so the "Try:" buttons wrap instead of widening the slide. */
+.explore-head > .explore-head-right { flex: 1 1 auto; min-width: 0; }
+
+/* Your Turn instructions: one line on a laptop screen (no width cap); they
+   still wrap on narrow windows. */
+.explore-head .explore-intro { max-width: none; }
