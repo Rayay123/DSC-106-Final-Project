@@ -59,24 +59,9 @@
         <h1>How much hotter is a <span class="fossil">fossil-fueled</span> future than a <span class="green">green</span> one?</h1>
         <div class="title-band" aria-hidden="true"></div>
         <p class="subtitle">
-          We compare two climate worlds: a green one where the world cuts emissions fast
-          (SSP1-2.6), and a fossil-fueled one where emissions climbs (SSP5-8.5).
-        </p>
-      </div>
-    </section>
-
-    <!-- SLIDE 1, third part: how we'll answer the question. Leads into the jump to 2090. -->
-    <section class="slide slide-title slide-question" id="slide-compare" data-advance-on-click data-leave="fade" aria-label="Comparing the two futures">
-      <div class="title-scrim" aria-hidden="true"></div>
-
-      <div class="title-inner">
-        <p class="eyebrow">Let's find out</p>
-        <h1>Same starting line, two different roads. Let's compare.</h1>
-        <div class="title-band" aria-hidden="true"></div>
-        <p class="subtitle">
-          Our baseline is the 2015–2024 temperature average. We follow the
-          <span class="green">green</span> road and the <span class="fossil">high-emissions</span> one
-          to the end of the century, then compare their temperatures place by place.
+          A <span class="green">green road</span> that cuts emissions fast (SSP1-2.6), or a
+          <span class="fossil">fossil-fueled</span> one where they keep climbing (SSP5-8.5).
+          We follow both from today (2015–2024) to the 2090s, place by place.
         </p>
       </div>
     </section>
@@ -91,16 +76,15 @@
 
     <!-- SLIDE 2: The heatmap. The map itself is drawn on the shared Earth canvas,
          into the space held by .map-slot. -->
-    <section class="slide slide-heat" id="slide-2" data-temps data-leave="text" aria-label="The Earth is Burning">
+    <section class="slide slide-heat" id="slide-2" data-temps data-leave="fade" aria-label="The Earth is Burning">
       <div class="heat-layout">
         <div class="heat-text">
           <h2>The Earth is <em class="burning">Burning</em></h2>
-          <p class="heat-question">But why should we care?</p>
+          <p class="heat-question">But not evenly.</p>
           <p class="heat-caption">
-            Almost every part of the planet is warmer in 2091–2100 than it was in 2015–2024. 
-            Global warming in our <span class="green">green world</span> is <strong class="green"><span class="temp" data-c="0.9" data-sign>+0.9°C</span></strong>,
-            while in our <span class="fossil">fossil-fueled world</span> it is <strong class="fossil"><span class="temp" data-c="3.3" data-sign>+3.3°C</span></strong>.
-            Colors here represent the difference between these two futures: <span class="redder">the redder the color, the larger the gap</span>.
+            By the 2090s the <span class="green">green road</span> warms the planet <strong class="green"><span class="temp" data-c="0.9" data-sign>+0.9°C</span></strong>;
+            the <span class="fossil">fossil-fueled</span> one, <strong class="fossil"><span class="temp" data-c="3.3" data-sign>+3.3°C</span></strong>.
+            The map shows the gap between them: <span class="redder">the redder, the bigger</span>.
           </p>
         </div>
 
@@ -110,28 +94,7 @@
           <div class="map-slot"></div>
           <!-- data-global-mark: main.js marks the global average gap on this legend's scale -->
           <figcaption class="heat-legend" data-global-mark>
-            <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- SLIDE 3: Same map, held still; only the text on the left changes.
-         It repeats slide 2's layout so the map's spot (and legend) line up exactly.
-         It fades out as a whole (legend included) because on slide 4 the map moves. -->
-    <section class="slide slide-heat slide-statement" id="slide-3" data-temps data-enter="fade" data-leave="fade" aria-label="The effects of global warming are not linear">
-      <div class="heat-layout">
-        <div class="heat-text">
-          <h2>The effects of global warming are not linear.</h2>
-        </div>
-
-        <figure class="heat-figure"
-          role="img"
-          aria-label="The same world map of extra warming by 2091–2100 in a fossil-fueled future compared with a green one.">
-          <div class="map-slot"></div>
-          <!-- Marked like slide 2's legend, so the two line up and the map holds still -->
-          <figcaption class="heat-legend" data-global-mark>
-            <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average.</p>
+            <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Warming is measured from the 2015–2024 average. On this flat map, areas near the poles look bigger than they really are.</p>
           </figcaption>
         </figure>
       </div>
@@ -146,11 +109,9 @@
           <p class="eyebrow">Zooming in · Antarctica, 77°S 16°E</p>
           <h2>Here, the two roads end up <span class="temp" data-c="7" data-digits="0" data-space>7&nbsp;°C</span> apart</h2>
           <p class="heat-caption">
-            Until the 2040s, both futures warm about the same. Then they split: the
-            <span class="green">green</span> road hovers between <span class="temp" data-c="1" data-sign data-digits="0" data-nounit>+1</span> and <span class="temp" data-c="2" data-sign data-digits="0">+2°C</span> and ends at
-            <strong class="green"><span class="temp" data-c="1.2" data-sign>+1.2°C</span></strong> by 2091–2100, while the <span class="fossil">fossil-fueled</span>
-            one keeps climbing to <strong class="fossil"><span class="temp" data-c="8.3" data-sign>+8.3°C</span></strong>.
-            <strong class="redder">That's a 6.7× gap!</strong>
+            The roads match until the 2040s, then split: <strong class="green"><span class="temp" data-c="1.2" data-sign>+1.2°C</span></strong>
+            on the green road, <strong class="fossil"><span class="temp" data-c="8.3" data-sign>+8.3°C</span></strong> on the fossil-fueled one.
+            That's <strong class="redder">3× the world's gap</strong>; even the whole continent averages almost 2×.
           </p>
 
           <figure class="heat-figure"
@@ -165,7 +126,7 @@
           <div class="chart-box" data-chart="antarctica" role="img"
             aria-label="Line chart of warming from 2020 to 2100 at Antarctica's marked square, 77°S 16°E, under three scenarios. The green and fossil-fueled lines stay close until the 2040s, then separate: green stays near 1°C while fossil-fueled rises to about 8°C. Dashed lines show the global averages."></div>
           <div class="chart-legend"></div>
-          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6), for one 2.5° × 2° grid square. Warming is measured from the 2015–2024 average.</p>
+          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6), for one 2.5° × 2° grid square. Warming is measured from the 2015–2024 average. The wiggles are natural year-to-year swings, not a trend.</p>
         </div>
       </div>
     </section>
@@ -179,10 +140,9 @@
           <p class="eyebrow">Fun fact · Why Antarctica?</p>
           <h2>Ice is Earth's mirror. <em class="burning">Melt it</em>, and the warming feeds itself.</h2>
           <p class="fact-caption">
-            Snow-covered sea ice reflects up to about <strong>90%</strong> of the sunlight that hits it.
-            Open ocean reflects only about <strong>6%</strong> and absorbs the rest as heat.
-            So when polar ice shrinks, the darker surface underneath absorbs more energy,
-            which melts more ice. Scientists call this the <strong>ice-albedo feedback</strong>.
+            Snowy ice reflects about <strong>90%</strong> of sunlight; open ocean, only <strong>6%</strong>.
+            As ice melts, the darker surface soaks up more heat and melts more ice:
+            the <strong>ice-albedo feedback</strong>.
           </p>
 
           <ol class="feedback-loop" aria-label="The ice-albedo feedback loop">
@@ -193,8 +153,7 @@
           </ol>
 
           <p class="fact-note">
-            It's not the only factor: around Antarctica, how the Southern Ocean takes up and
-            moves heat also shapes where and how fast this happens.
+            The Southern Ocean's heat uptake matters too.
             Sources: <a href="https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-4/" target="_blank" rel="noopener">IPCC AR6, Ch. 4</a>,
             <a href="https://nsidc.org/learn/parts-cryosphere/sea-ice/science-sea-ice" target="_blank" rel="noopener">NSIDC</a>.
           </p>
@@ -210,7 +169,7 @@
             <output class="albedo-value">0%</output>
           </label>
           <figcaption class="albedo-caption">
-            Drag to melt the ice. snow-covered ice reflects ~90% of sunlight, open ocean ~6%. Simplified illustration.
+            Drag to melt the ice. Simplified illustration.
           </figcaption>
         </figure>
       </div>
@@ -227,11 +186,9 @@
             No one lives at the poles, but they're home to a lot of wildlife.
           </p>
           <p class="sowhat-body">
-            At the hottest spots we marked at each pole, our <span class="green">green road</span>
-            warms them <strong class="green"><span class="temp" data-c="1.2" data-sign data-nounit>+1.2</span> to <span class="temp" data-c="2.8" data-sign>+2.8°C</span></strong> by the 2090s. The
-            <span class="fossil">fossil-fueled road</span> warms both by more than
-            <strong class="fossil"><span class="temp" data-c="8" data-sign data-digits="0">+8°C</span></strong>.
-            Every extra degree means less of the ice that life there is built around.
+            On the <span class="fossil">fossil-fueled road</span>, the hottest spots at both poles warm
+            more than <strong class="fossil"><span class="temp" data-c="8" data-sign data-digits="0">+8°C</span></strong> by the 2090s,
+            and the ice that life there is built around goes with it.
           </p>
           <p class="sowhat-question">
             When the ice goes, <em class="burning">where do they go?</em>
@@ -260,11 +217,14 @@
       <div class="heat-layout">
         <div class="heat-text">
           <p class="eyebrow">Zooming in · Africa and Arabia</p>
-          <h2>In dry lands, the gap is about <em class="burning">twice</em> the global one</h2>
+          <h2>In dry lands, the gap runs up to <em class="burning">twice</em> the global one</h2>
           <p class="heat-caption">
-            At the hottest spots we marked in NW Africa, Saudi Arabia and South Africa, the
-            <span class="fossil">fossil-fueled road</span> ends up <strong class="fossil"><span class="temp" data-c="4.7" data-sign data-nounit>+4.7</span> to <span class="temp" data-c="4.9" data-sign>+4.9°C</span></strong>
-            warmer than the <span class="green">green road</span>. Worldwide, the gap is <span class="temp" data-c="2.4" data-sign>+2.4°C</span>.
+            Across these areas the gap averages <strong class="fossil"><span class="temp" data-c="3.8" data-sign data-nounit>+3.8</span> to <span class="temp" data-c="4.1" data-sign>+4.1°C</span></strong>,
+            and reaches <strong class="fossil"><span class="temp" data-c="4.9" data-sign>+4.9°C</span></strong> at the hottest spots (world: <span class="temp" data-c="2.4" data-sign>+2.4°C</span>).
+          </p>
+          <p class="heat-caption">
+            Why? Dry ground has little water to evaporate, so more of the sun's heat stays.
+            <a class="caption-source" href="https://www.ipcc.ch/report/ar6/wg2/chapter/ccp3/" target="_blank" rel="noopener">IPCC</a>
           </p>
 
           <figure class="heat-figure"
@@ -284,104 +244,8 @@
           <div class="chart-box" data-chart="dry" role="img"
             aria-label="Line chart of warming from 2020 to 2100 at the chosen dry-land square under three scenarios, with the global averages dashed."></div>
           <div class="chart-legend"></div>
-          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6), for one 2.5° × 2° grid square. Warming is measured from the 2015–2024 average.</p>
+          <p class="heat-source">One run of the NASA GISS-E2-1-G model (CMIP6). Lines average each whole marked area; the map's markers show its hottest square. Warming is measured from the 2015–2024 average.</p>
         </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 8: Why dry land warms more. Text is the "Why can dry land warm more?" science
-         note from Pick a Place (DRYLAND_NOTE), with its source. The picture is a simple
-         illustration (no numbers): wet ground loses heat to evaporation, dry ground keeps it. -->
-    <section class="slide slide-fact slide-why" id="slide-8" aria-label="Why can dry land warm more?">
-      <div class="fact-layout">
-        <div class="fact-text">
-          <p class="eyebrow">The science · Dry lands</p>
-          <h2>Why can dry land <em class="burning">warm more?</em></h2>
-          <p class="fact-caption">
-            Land heats faster than the ocean, and dry ground has less water available for
-            <strong>evaporative cooling</strong>. That leaves more energy to heat the surface and air.
-          </p>
-          <p class="fact-caption">
-            Higher evaporative demand and declining soil moisture can strengthen this effect in
-            dry regions, so the <span class="fossil">fossil-fueled</span> and
-            <span class="green">green</span> futures separate more.
-          </p>
-
-          <p class="fact-note">
-            <a href="https://www.ipcc.ch/report/ar6/wg2/chapter/ccp3/" target="_blank" rel="noopener">IPCC
-            AR6 Working Group II, Cross-Chapter Paper 3: Deserts, Semiarid Areas and Desertification</a>.
-          </p>
-        </div>
-
-        <figure class="dry-figure">
-          <svg class="dry-svg" viewBox="0 0 600 380" role="img"
-            aria-label="Illustration: on wet ground, water evaporates and carries heat away, so the thermometer stays lower. On dry ground there is little water to evaporate, so the heat stays and the thermometer is higher.">
-            <defs>
-              <linearGradient id="dry-sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#060b1a" />
-                <stop offset="1" stop-color="#16284d" />
-              </linearGradient>
-              <radialGradient id="dry-sun">
-                <stop offset="0" stop-color="#fff6d0" />
-                <stop offset="0.35" stop-color="#ffd36b" />
-                <stop offset="1" stop-color="#ffb347" stop-opacity="0" />
-              </radialGradient>
-            </defs>
-
-            <!-- Wet ground -->
-            <g>
-              <rect width="290" height="380" rx="10" fill="url(#dry-sky)" />
-              <circle cx="48" cy="58" r="50" fill="url(#dry-sun)" />
-              <circle cx="48" cy="58" r="17" fill="#ffd36b" />
-              <text class="panel-title" x="150" y="34" text-anchor="middle">Wet ground</text>
-              <line class="sunray" x1="62" y1="74" x2="105" y2="284" />
-              <line class="sunray" x1="66" y1="70" x2="165" y2="284" />
-              <line class="sunray" x1="70" y1="66" x2="220" y2="284" />
-              <path class="vapor" d="M88,282 q-7,-12 0,-24 t0,-24 t0,-24" />
-              <path class="vapor" d="M135,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-0.7s" />
-              <path class="vapor" d="M182,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-1.4s" />
-              <path class="vapor" d="M226,282 q-7,-12 0,-24 t0,-24 t0,-24" style="animation-delay:-2.1s" />
-              <text class="panel-note" x="150" y="150" text-anchor="middle">Water evaporates and</text>
-              <text class="panel-note" x="150" y="167" text-anchor="middle">carries heat away</text>
-              <path d="M0,288 H290 V370 a10,10 0 0 1 -10,10 H10 a10,10 0 0 1 -10,-10 Z" fill="#33452a" />
-              <ellipse cx="70" cy="312" rx="28" ry="6" fill="#3b86c9" opacity="0.85" />
-              <ellipse cx="170" cy="330" rx="38" ry="7" fill="#3b86c9" opacity="0.85" />
-              <ellipse cx="235" cy="306" rx="20" ry="5" fill="#3b86c9" opacity="0.85" />
-              <g class="thermo">
-                <rect x="257" y="110" width="16" height="128" rx="8" />
-                <circle cx="265" cy="250" r="12" />
-                <rect class="thermo-fill" x="261" y="195" width="8" height="55" rx="4" fill="#ffc24a" />
-                <circle class="thermo-fill" cx="265" cy="250" r="8" fill="#ffc24a" />
-              </g>
-            </g>
-
-            <!-- Dry ground -->
-            <g transform="translate(310, 0)">
-              <rect width="290" height="380" rx="10" fill="url(#dry-sky)" />
-              <circle cx="48" cy="58" r="50" fill="url(#dry-sun)" />
-              <circle cx="48" cy="58" r="17" fill="#ffd36b" />
-              <text class="panel-title" x="150" y="34" text-anchor="middle">Dry ground</text>
-              <line class="sunray" x1="62" y1="74" x2="105" y2="284" />
-              <line class="sunray" x1="66" y1="70" x2="165" y2="284" />
-              <line class="sunray" x1="70" y1="66" x2="220" y2="284" />
-              <path class="haze" d="M95,282 q8,-14 0,-28 t0,-28" />
-              <path class="haze" d="M145,282 q8,-14 0,-28 t0,-28" style="animation-delay:-0.8s" />
-              <path class="haze" d="M195,282 q8,-14 0,-28 t0,-28" style="animation-delay:-1.6s" />
-              <text class="panel-note" x="150" y="150" text-anchor="middle">Little water to evaporate,</text>
-              <text class="panel-note" x="150" y="167" text-anchor="middle">so the heat stays</text>
-              <path d="M0,288 H290 V370 a10,10 0 0 1 -10,10 H10 a10,10 0 0 1 -10,-10 Z" fill="#b0814a" />
-              <path d="M30,300 l18,14 l-6,16 l20,12 M120,296 l-10,18 l16,10 l-4,20 M200,302 l14,12 l-12,14 l18,16 M250,300 l-8,20"
-                fill="none" stroke="#7a5530" stroke-width="2" stroke-linecap="round" />
-              <g class="thermo">
-                <rect x="257" y="110" width="16" height="128" rx="8" />
-                <circle cx="265" cy="250" r="12" />
-                <rect class="thermo-fill" x="261" y="122" width="8" height="128" rx="4" fill="#ff4a3d" />
-                <circle class="thermo-fill" cx="265" cy="250" r="8" fill="#ff4a3d" />
-              </g>
-            </g>
-          </svg>
-          <figcaption class="albedo-caption">Simplified illustration of evaporative cooling.</figcaption>
-        </figure>
       </div>
     </section>
 
@@ -395,9 +259,8 @@
             Unlike the poles, these dry lands are home to millions of people.
           </p>
           <p class="sowhat-body">
-            Many of them live in lower-income countries, with less money for cooling, water
-            and farming that can stand the heat. On the <span class="fossil">fossil-fueled road</span>,
-            they face about twice the world's extra warming.
+            Many live in lower-income countries, with less money for cooling, water and
+            heat-proof farming.
           </p>
           <p class="sowhat-question">
             Who pays <em class="burning">for the heat?</em>
@@ -415,6 +278,32 @@
       </div>
     </section>
 
+    <!-- TAKEAWAY: the story's places side by side, as multiples of the world's gap.
+         The chart is drawn by main.js (drawTakeaway). -->
+    <section class="slide slide-takeaway" id="slide-takeaway" data-temps aria-label="The takeaway">
+      <div class="fact-layout">
+        <div class="fact-text">
+          <p class="eyebrow">The takeaway</p>
+          <h2>One choice, <em class="burning">uneven</em> costs.</h2>
+          <p class="fact-caption">
+            The green road spares the planet <strong><span class="temp" data-c="2.4" data-digits="1">2.4°C</span></strong> of warming
+            by the 2090s, but spares dry lands and the poles up to 2–3× that.
+          </p>
+          <p class="fact-caption">
+            A global average hides this. A place-by-place map shows
+            <strong>who pays for the road we choose</strong>.
+          </p>
+        </div>
+        <figure class="takeaway-figure">
+          <div class="takeaway-chart" role="img"
+            aria-label="Bar chart of the gap between the two roads by 2091–2100. World: 2.4 °C. NW Africa, Saudi Arabia and South Africa average about 1.6 to 1.7 times the world's gap, up to 2 times at their hottest squares. Antarctica averages 1.8 times, up to 2.9 times at its hottest square."></div>
+          <figcaption class="albedo-caption">
+            Bars: average over each whole marked area. Dots: its hottest square. Dashed line: the world's gap.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
     <!-- LAST SLIDE: explore the map yourself. Built into this page: main.js draws the map
          (with the same data, colors and markers as the story) and reuses the story's line
          chart, tooltip and science notes. -->
@@ -425,12 +314,18 @@
             <p class="eyebrow">Your turn</p>
             <h2>Explore both futures yourself</h2>
           </div>
-          <p class="explore-intro">
-            Click a spot, or use <em>Jump to</em>, to see how it warms on the
-            <span class="green">green</span> and <span class="fossil">fossil-fueled</span> roads.
-            Drag on the map to trace a region (up to two) and compare them.
-            Scroll to zoom, Shift+drag to move, Esc to zoom out.
-          </p>
+          <div class="explore-head-right">
+            <p class="explore-intro">
+              Click a spot or use <em>Jump to</em>. Drag to trace up to two regions and compare them.
+              Scroll to zoom, Shift+drag to move, Esc to reset.
+            </p>
+            <div class="explore-try" role="group" aria-label="Ready-made comparisons">
+              <span>Try:</span>
+              <button type="button" data-preset="sahara-amazon">Sahara vs Amazon</button>
+              <button type="button" data-preset="arctic-tropics">Arctic vs the tropics</button>
+              <button type="button" data-preset="europe-us">Europe vs the U.S.</button>
+            </div>
+          </div>
         </header>
 
         <div class="explore-grid">

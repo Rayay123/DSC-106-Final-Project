@@ -248,10 +248,12 @@ d3.json("data/place-warming-fine.json")
 function prepareAlerts() {
   if (alerts || !land || !warmingData) return;
   alerts = findAlerts(warmingData.cells, land, countryAt, (cell) => cell.late[HIGH] - cell.late[LOW]);
+  for (const alert of alerts) alert.area = averageCells(alert.cells); // the whole marked area
   antarctica = alerts.find((alert) => alert.label === "Antarctica").cell;
   setDryRegion(DRY_REGIONS[0]);
   initExplore();
   drawCharts();
+  drawTakeaway();
   measure(); // the charts and their legends can change their slides' layout
 }
 
@@ -405,7 +407,7 @@ function mapSpot() {
    spot. Once the page rests there, it zooms into Antarctica on its own,
    slowly enough to read as a zoom (ZOOM_TIME). Scrolling back up zooms out
    again, faster. */
-const STATEMENT = slides.indexOf(document.querySelector(".slide-statement"));
+const STATEMENT = HEAT; // the markers drop once the page rests on the heatmap
 const ZOOMED = slides.indexOf(document.querySelector(".slide-antarctica"));
 const DROP_TIME = 0.7;   // seconds for one marker to fall and bounce
 const DROP_GAP = 0.12;   // seconds between one marker and the next
@@ -615,7 +617,7 @@ const TWINS = [
 let twinSpots = [];    // where each Earth was last drawn, while fully split
 let hoveredTwin = -1;  // the Earth under the pointer, or -1
 // The text on the slides where the Earths are split (kept clear when stacked).
-const twinTextBoxes = [...document.querySelectorAll("#slide-question .title-inner, #slide-compare .title-inner")];
+const twinTextBoxes = [...document.querySelectorAll("#slide-question .title-inner")];
 // How far a dropped label reaches past its Earth's edge, in Earth radii.
 const TWIN_LABEL_REACH = 0.3;
 
@@ -1107,10 +1109,47 @@ function legendMarks(node, globalGap) {
   return marks;
 }
 
+// How much of Earth's surface has each size of gap: area-weighted bins over
+// [-gapLimit, gapLimit], computed once. Also sorted gaps with running area
+// shares, for "bigger than N% of Earth's surface".
+let gapDistribution = null;
+function getGapDistribution() {
+  if (gapDistribution || !warmingData || !heat) return gapDistribution;
+  const { gapLimit } = heat;
+  const BIN_COUNT = 64;
+  const bins = new Float64Array(BIN_COUNT);
+  const items = warmingData.cells.map((cell) => ({
+    gap: cell.late[HIGH] - cell.late[LOW],
+    weight: Math.cos((cell.lat * Math.PI) / 180),
+  }));
+  const total = d3.sum(items, (d) => d.weight);
+  for (const { gap, weight } of items) {
+    const b = Math.max(0, Math.min(BIN_COUNT - 1, Math.floor(((gap + gapLimit) / (2 * gapLimit)) * BIN_COUNT)));
+    bins[b] += weight / total;
+  }
+  items.sort((a, b) => a.gap - b.gap);
+  let running = 0;
+  const cumulative = items.map((d) => (running += d.weight / total));
+  gapDistribution = { bins, binWidth: (2 * gapLimit) / BIN_COUNT, gaps: items.map((d) => d.gap), cumulative };
+  return gapDistribution;
+}
+
+// The share of Earth's surface (0–1) whose gap is smaller than `gap`.
+function shareBelow(gap) {
+  const dist = getGapDistribution();
+  if (!dist) return null;
+  const k = d3.bisectLeft(dist.gaps, gap);
+  return k ? dist.cumulative[k - 1] : 0;
+}
+
 function drawOneLegend(node, i, { color, gapLimit, globalGap }) {
   const W = 340;
   const marks = legendMarks(node, globalGap);
-  const H = node.hasAttribute("data-global-mark") || node.hasAttribute("data-selected-mark") ? 66 : 52;
+  // Your Turn's legend doubles as a histogram: bars over the color scale show how
+  // much of Earth's surface has each gap, so the picked place can be read against it.
+  const dist = node.hasAttribute("data-selected-mark") ? getGapDistribution() : null;
+  const HIST = dist ? 30 : 0;
+  const H = (node.hasAttribute("data-global-mark") || node.hasAttribute("data-selected-mark") ? 66 : 52) + HIST;
   const gradientId = `heat-gradient-${i}`;
   const scale = d3.scaleLinear([-toUnit(gapLimit), toUnit(gapLimit)], [10, W - 10]);
   d3.select(node).selectChildren("svg").remove(); // redrawn when the unit changes
@@ -1136,16 +1175,26 @@ function drawOneLegend(node, i, { color, gapLimit, globalGap }) {
     .attr("font-size", 11)
     .text(`Extra warming by 2091–2100, fossil-fueled minus green future (${unitSym()})`);
 
+  if (dist) {
+    const tallest = d3.max(dist.bins);
+    svg.append("g").selectAll("rect").data(Array.from(dist.bins)).join("rect")
+      .attr("x", (_, b) => scale(toUnit(-gapLimit + b * dist.binWidth)))
+      .attr("width", Math.max(0.5, scale(toUnit(dist.binWidth)) - scale(0) - 0.6))
+      .attr("y", (v) => 19 + HIST - 2 - (v / tallest) * (HIST - 4))
+      .attr("height", (v) => (v / tallest) * (HIST - 4))
+      .attr("fill", (_, b) => color(-gapLimit + (b + 0.5) * dist.binWidth));
+  }
+
   svg.append("rect")
     .attr("x", 10)
-    .attr("y", 19)
+    .attr("y", 19 + HIST)
     .attr("width", W - 20)
     .attr("height", 10)
     .attr("rx", 2)
     .attr("fill", `url(#${gradientId})`);
 
   svg.append("g")
-    .attr("transform", "translate(0, 29)")
+    .attr("transform", `translate(0, ${29 + HIST})`)
     .call(d3.axisBottom(scale).ticks(8).tickSize(4).tickFormat((d) => (d > 0 ? `+${d}` : d)))
     .call((g) => g.select(".domain").remove())
     .call((g) => g.selectAll("line").attr("stroke", "currentColor").attr("stroke-opacity", 0.6))
@@ -1162,16 +1211,16 @@ function drawOneLegend(node, i, { color, gapLimit, globalGap }) {
     }
     g.append("line")
       .attr("x1", x).attr("x2", x)
-      .attr("y1", 17).attr("y2", 31)
+      .attr("y1", 17).attr("y2", 31 + HIST)
       .attr("stroke", m.line)
       .attr("stroke-width", 2);
     g.append("line")
       .attr("x1", x).attr("x2", x)
-      .attr("y1", 45).attr("y2", 50)
+      .attr("y1", 45 + HIST).attr("y2", 50 + HIST)
       .attr("stroke", m.strong ? "#fff" : "currentColor")
       .attr("stroke-opacity", m.strong ? 0.9 : 0.6);
     const text = g.append("text")
-      .attr("y", 61)
+      .attr("y", 61 + HIST)
       .attr("text-anchor", "middle")
       .attr("fill", m.strong ? "#fff" : "currentColor")
       .attr("font-size", 10.5)
@@ -1316,10 +1365,74 @@ for (const slot of [...mapStops.map((stop) => stop.slot), drySlot].filter(Boolea
 
 const SCENARIOS = [
   { key: "ssp126", label: "Green", code: "SSP1-2.6", color: "#7fd99a" },
-  { key: "ssp245", label: "Middle", code: "SSP2-4.5", color: "#e0b04a" },
+  { key: "ssp245", label: "Middle", code: "SSP2-4.5", color: "#8d97a8" }, // muted: only on Your Turn
   { key: "ssp585", label: "Fossil-fueled", code: "SSP5-8.5", color: "#ff8a73" },
 ];
-const GLOBAL_KEYS = ["ssp126", "ssp585"]; // dashed global averages for green and fossil-fueled
+const GLOBAL_KEYS = ["ssp126", "ssp585"]; // the world's two roads (drawn as a gray band)
+const WORLD_GRAY = "rgba(200, 210, 225, 0.75)";
+// Every chart shares one y-scale (in °C) unless its data runs past it, so a
+// line's height means the same thing on every slide.
+const SHARED_Y = [-1, 9];
+// The two roads "split" once their gap stays above this (°C) to the end.
+const SPLIT_GAP = 1;
+
+// The y-scale for a chart (in the shown unit): the shared one, widened if the
+// data runs past it. When zoomed into some years, it fits the data instead.
+function chartYScale(values, zoomed, range) {
+  const [lo, hi] = d3.extent(values);
+  const domain = zoomed ? [Math.min(lo, 0), hi] : [Math.min(SHARED_Y[0], lo), Math.max(SHARED_Y[1], hi)];
+  return d3.scaleLinear().domain(domain.map(toUnit)).range(range).nice();
+}
+
+// The year after which a gap series stays above SPLIT_GAP, or null.
+function splitYear(gaps, years) {
+  let k = gaps.length - 1;
+  if (gaps[k] <= SPLIT_GAP) return null;
+  while (k > 0 && gaps[k - 1] > SPLIT_GAP) k--;
+  return k > 0 ? years[k] : null;
+}
+
+// A dotted line at `year`, labeled at the top. Returns its nodes (they fade in).
+function drawSplitMarker(svg, x, M, h, year, label) {
+  if (year == null || year < x.domain()[0] || year > x.domain()[1]) return [];
+  const g = svg.append("g").style("pointer-events", "none");
+  g.append("line")
+    .attr("x1", x(year)).attr("x2", x(year)).attr("y1", M.top + 14).attr("y2", h - M.bottom)
+    .attr("stroke", "rgba(255, 255, 255, 0.45)").attr("stroke-dasharray", "2 3");
+  g.append("text")
+    .attr("x", x(year)).attr("y", M.top + 8).attr("text-anchor", "middle")
+    .attr("fill", "rgba(255, 255, 255, 0.8)").attr("font-size", 10.5).attr("font-weight", 600)
+    .text(`${label} ≈ ${year}`);
+  return [g.node()];
+}
+
+// The split label, in the shown unit ("Roads split" = gap stays above 1 °C).
+const splitLabel = () => (useF ? "Gap stays above 1.8°F" : "Gap stays above 1°C");
+
+// A bracket from value a to value b (°C) at x, with lines of text beside it.
+function drawBracket(svg, x, y, a, b, lines, color) {
+  const g = svg.append("g").style("pointer-events", "none");
+  const [y0, y1] = [y(a), y(b)];
+  g.append("path")
+    .attr("d", `M${x},${y0} h5 V${y1} h-5`)
+    .attr("fill", "none").attr("stroke", color).attr("stroke-width", 1.5);
+  const mid = (y0 + y1) / 2;
+  lines.forEach((line, k) => {
+    g.append("text")
+      .attr("x", x + 10).attr("y", mid + (k - (lines.length - 1) / 2) * 13).attr("dy", "0.35em")
+      .attr("fill", k === 0 ? color : "currentColor")
+      .attr("font-size", k === 0 ? 12.5 : 10.5).attr("font-weight", k === 0 ? 800 : 500)
+      .text(line);
+  });
+  return g.node();
+}
+
+// The world's 2091–2100 gap (area-weighted), and a place's gap compared with it.
+const worldGap = () => warmingData.global.late[HIGH] - warmingData.global.late[LOW];
+const timesWorld = (gap) => {
+  const r = gap / worldGap();
+  return r >= 1.15 ? `${r.toFixed(1)}× the world's` : r <= 0.85 ? "less than the world's" : "≈ the world's";
+};
 
 // One entry per .chart-box. Its data-chart says which square it shows:
 // "antarctica" (Antarctica's marker), "dry" (the chosen dry-land marker) or
@@ -1505,17 +1618,28 @@ function addYearBrush(spec, svg, x, M, w, h, hitArea, clearHover) {
       .text(label);
     bg.attr("width", (text.node().getComputedTextLength() || label.length * 6) + 18);
   } else {
-    control.append("text")
-      .attr("y", 10).attr("dy", "0.35em")
+    // On the title row, at the right, so it doesn't sit on the lines or gridlines.
+    // If the row is too narrow for both, the title drops its details first,
+    // then the hint is left out.
+    const hint = svg.append("text")
+      .attr("x", w - M.right).attr("y", M.top - 9).attr("text-anchor", "end")
       .attr("fill", "currentColor").attr("opacity", 0.55).attr("font-size", 10.5)
       .style("pointer-events", "none")
       .text("Drag across years to zoom");
+    const title = svg.select("text.chart-title").node();
+    if (title) {
+      const fits = () => M.left + title.getComputedTextLength() + 14 <= w - M.right - hint.node().getComputedTextLength();
+      if (!fits() && title.dataset.short) title.textContent = title.dataset.short;
+      if (!fits()) hint.remove();
+    }
   }
 }
 
 function drawChart(spec) {
   // Last slide with regions traced: the chart compares the regions instead.
   if (spec.kind === "explore" && regionsTraced()) return drawRegionChart(spec);
+  // Dry-lands slide: the three areas' gaps against the world's.
+  if (spec.kind === "dry") return drawDryChart(spec);
   const target = chartTarget(spec);
   if (!warmingData || !target) return;
   const chartBox = spec.box;
@@ -1528,8 +1652,11 @@ function drawChart(spec) {
   // Mid-glide between two places (see morphChart): draw the in-between values.
   const cell = spec.morph || target.cell;
   spec.drawnCell = cell; // where the next glide starts from
-  const compact = w < 420;
-  const M = { top: 22, right: compact ? 80 : 92, bottom: 26, left: 40 };
+  // The story's charts show only the two roads; Your Turn adds the middle one, muted.
+  const roads = spec.kind === "explore" ? SCENARIOS : SCENARIOS.filter((s) => s.key !== "ssp245");
+  const compact = w < 460;
+  // Right side: names at the line ends, then the gap bracket.
+  const M = { top: 22, right: compact ? 92 : 168, bottom: 26, left: 40 };
 
   chartBox.querySelector("svg")?.remove();
   const svg = d3.select(chartBox).append("svg")
@@ -1541,10 +1668,9 @@ function drawChart(spec) {
   const [i0, i1] = shownIndices(domain);
   const shown = (list) => list.slice(i0, i1 + 1);
   const x = d3.scaleLinear(domain, [M.left, w - M.right]);
-  // The y-axis fits this square's lines, the global lines, and 0, over the years shown.
-  const values = SCENARIOS.flatMap((s) => shown(cell[s.key])).concat(shown(global.ssp126), shown(global.ssp585), [0]);
+  const values = roads.flatMap((s) => shown(cell[s.key])).concat(shown(global.ssp126), shown(global.ssp585), [0]);
   // yAxis is in the shown unit; y takes °C values.
-  const yAxis = d3.scaleLinear().domain(d3.extent(values, toUnit)).range([h - M.bottom, M.top]).nice();
+  const yAxis = chartYScale(values, Boolean(spec.zoom), [h - M.bottom, M.top]);
   const y = (v) => yAxis(toUnit(v));
   const line = d3.line().x((_, i) => x(years[i])).y((v) => y(v));
   const band = d3.area().x((_, i) => x(years[i])).y0((d) => y(d[0])).y1((d) => y(d[1]));
@@ -1570,6 +1696,8 @@ function drawChart(spec) {
     .call((g) => g.select(".domain").remove());
 
   svg.append("text")
+    .attr("class", "chart-title")
+    .attr("data-short", `Warming since 2015–2024 (${unitSym()})`)
     .attr("x", M.left)
     .attr("y", M.top - 9)
     .attr("fill", "currentColor")
@@ -1584,12 +1712,11 @@ function drawChart(spec) {
 
   // Parts that fade in, and lines that draw in (kept inside the plot when zoomed)
   const clip = addChartClip(spec, svg, M, w, h);
-  const gapBand = svg.append("path")
+  // The world's gap: a gray band between its two roads, edged with dashes.
+  const worldBand = svg.append("path")
     .attr("clip-path", clip)
-    .attr("d", band(cell.ssp126.map((v, i) => [v, cell.ssp585[i]])))
-    .attr("fill", "#ff8a73")
-    .attr("fill-opacity", 0.18);
-
+    .attr("d", band(global.ssp126.map((v, i) => [v, global.ssp585[i]])))
+    .attr("fill", "rgba(200, 210, 225, 0.13)");
   const globals = svg.append("g")
     .attr("clip-path", clip)
     .selectAll("path")
@@ -1597,31 +1724,40 @@ function drawChart(spec) {
     .join("path")
     .attr("d", (key) => line(global[key]))
     .attr("fill", "none")
-    .attr("stroke", (key) => SCENARIOS.find((s) => s.key === key).color)
-    .attr("stroke-opacity", 0.6)
-    .attr("stroke-width", 1.5)
+    .attr("stroke", WORLD_GRAY)
+    .attr("stroke-width", 1.25)
     .attr("stroke-dasharray", "4 4");
+  // This place's gap: the shaded band between its two roads.
+  const gapBand = svg.append("path")
+    .attr("clip-path", clip)
+    .attr("d", band(cell.ssp126.map((v, i) => [v, cell.ssp585[i]])))
+    .attr("fill", "#ff8a73")
+    .attr("fill-opacity", 0.26);
 
   const series = svg.append("g")
     .attr("clip-path", clip)
     .selectAll("path")
-    .data(SCENARIOS)
+    .data(roads)
     .join("path")
     .attr("d", (s) => line(cell[s.key]))
     .attr("fill", "none")
     .attr("stroke", (s) => s.color)
-    .attr("stroke-width", 2.25)
+    .attr("stroke-width", (s) => (s.key === "ssp245" ? 1.4 : 2.4))
     .attr("stroke-linejoin", "round")
     .attr("stroke-linecap", "round");
 
+  // Where the roads split for good (their gap stays above SPLIT_GAP to the end).
+  const split = splitYear(cell.ssp585.map((v, i) => v - cell.ssp126[i]), years);
+  const marks = drawSplitMarker(svg, x, M, h, split, splitLabel());
+
   // Names at the end of each line (the last year shown), pushed apart so they don't overlap
   const endYear = Math.min(years.length - 1, Math.round(domain[1]) - years[0]);
-  const ends = SCENARIOS.map((s) => ({ s, y: y(cell[s.key][endYear]) }))
+  const ends = roads.map((s) => ({ s, y: y(cell[s.key][endYear]) }))
     .sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
   const labels = svg.append("g")
     .selectAll("text")
-    .data(ends)
+    .data(compact ? [] : ends) // compact: the legend names them; the bracket needs the room
     .join("text")
     .attr("x", w - M.right + 6)
     .attr("y", (d) => d.y)
@@ -1631,6 +1767,15 @@ function drawChart(spec) {
     .attr("font-weight", 700)
     .text((d) => d.s.label);
 
+  // The 2091–2100 gap, bracketed beside the chart, with how it compares to the world's.
+  if (domain[1] >= 2091) {
+    const gap = cell.late[HIGH] - cell.late[LOW];
+    const lines = compact
+      ? [signed(gap), "gap, 2090s", timesWorld(gap)]
+      : [`${signed(gap)} gap`, "in the 2090s:", timesWorld(gap), `(world: ${signed(worldGap())})`];
+    marks.push(drawBracket(svg, w - M.right + (compact ? 6 : 86), y, cell.late[LOW], cell.late[HIGH], lines, "#ff8a73"));
+  }
+
   // Hover: a line at the year under the pointer, a dot on each series, and the values
   const rule = svg.append("line")
     .attr("y1", M.top).attr("y2", h - M.bottom)
@@ -1638,7 +1783,7 @@ function drawChart(spec) {
     .style("display", "none");
   const dots = svg.append("g")
     .selectAll("circle")
-    .data(SCENARIOS)
+    .data(roads)
     .join("circle")
     .attr("r", 4)
     .attr("fill", (s) => s.color)
@@ -1664,7 +1809,7 @@ function drawChart(spec) {
       const i = year - years[0];
       rule.attr("x1", x(year)).attr("x2", x(year)).style("display", null);
       dots.attr("cx", x(year)).attr("cy", (s) => y(cell[s.key][i])).style("display", null);
-      const rows = SCENARIOS.map((s) =>
+      const rows = roads.map((s) =>
         `<div class="tt-row"><span style="color:${s.color}">${s.label} (${s.code})</span><strong>${signed(cell[s.key][i])}</strong></div>`
       ).join("");
       mapTooltip.innerHTML = `
@@ -1672,22 +1817,144 @@ function drawChart(spec) {
         <div class="tt-sub">${place}</div>
         ${rows}
         <div class="tt-row tt-gap"><span>Gap here</span><strong>${signed(cell.ssp585[i] - cell.ssp126[i])}</strong></div>
-        <div class="tt-row"><span style="color:var(--on-dark-muted)">Global gap</span><span>${signed(global.ssp585[i] - global.ssp126[i])}</span></div>`;
+        <div class="tt-row"><span style="color:var(--on-dark-muted)">World gap</span><span>${signed(global.ssp585[i] - global.ssp126[i])}</span></div>`;
       placeTooltip(event);
     })
     .on("pointerleave", hideHover);
   addYearBrush(spec, svg, x, M, w, h, hitArea, hideHover);
 
   spec.legend.innerHTML =
-    SCENARIOS.map((s) =>
+    roads.map((s) =>
       `<span><i class="swatch" style="color:${s.color}"></i>${s.label} (${s.code})</span>`
     ).join("") +
-    `<span><i class="swatch dashed"></i>Global average</span>` +
-    `<span><i class="swatch band"></i>Gap, green to fossil-fueled</span>`;
+    `<span><i class="swatch band"></i>Gap here</span>` +
+    `<span><i class="swatch band world"></i>World's two roads and gap</span>`;
 
   spec.parts = {
     series: series.nodes().map((node) => ({ node, length: node.getTotalLength() })),
-    fades: [gapBand.node(), ...globals.nodes(), ...labels.nodes()],
+    fades: [gapBand.node(), worldBand.node(), ...globals.nodes(), ...labels.nodes(), ...marks],
+  };
+  updateChartReveal();
+}
+
+/* Dry-lands chart: each marked area's gap (fossil-fueled minus green),
+   averaged over the whole area, against the world's gap. The area picked with
+   the buttons is drawn bold; the other two stay faint for comparison. */
+function drawDryChart(spec) {
+  if (!warmingData || !alerts) return;
+  const chartBox = spec.box;
+  const w = chartBox.clientWidth;
+  const h = chartBox.clientHeight;
+  if (!w || !h) return;
+
+  const { years, global } = warmingData;
+  const gapSeries = (d) => d.ssp585.map((v, i) => v - d.ssp126[i]);
+  const areas = DRY_REGIONS.map((label) => {
+    const { area } = alerts.find((a) => a.label === label);
+    return { label, gaps: gapSeries(area), late: area.late[HIGH] - area.late[LOW], picked: label === dryLabel };
+  });
+  const world = gapSeries(global);
+  const picked = areas.find((a) => a.picked) || areas[0];
+  const compact = w < 460;
+  const M = { top: 22, right: compact ? 96 : 168, bottom: 26, left: 40 };
+
+  chartBox.querySelector("svg")?.remove();
+  const svg = d3.select(chartBox).append("svg").attr("width", w).attr("height", h).attr("aria-hidden", "true");
+
+  const domain = spec.zoom || fullYears();
+  const [i0, i1] = shownIndices(domain);
+  const shown = (list) => list.slice(i0, i1 + 1);
+  const x = d3.scaleLinear(domain, [M.left, w - M.right]);
+  const yAxis = chartYScale(areas.flatMap((a) => shown(a.gaps)).concat(shown(world), [0]), Boolean(spec.zoom), [h - M.bottom, M.top]);
+  const y = (v) => yAxis(toUnit(v));
+  const line = d3.line().x((_, i) => x(years[i])).y((v) => y(v));
+  const xTicks = Math.max(3, Math.min(9, Math.floor((w - M.left - M.right) / 70)));
+  const yTicks = Math.max(3, Math.min(7, Math.floor((h - M.top - M.bottom) / 45)));
+
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${M.left}, 0)`)
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickSize(-(w - M.left - M.right)).tickFormat(""))
+    .call((g) => g.select(".domain").remove());
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0, ${h - M.bottom})`)
+    .call(d3.axisBottom(x).ticks(xTicks).tickFormat(d3.format("d")).tickSizeOuter(0));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left}, 0)`)
+    .call(d3.axisLeft(yAxis).ticks(yTicks).tickFormat((v) => `${v}°`))
+    .call((g) => g.select(".domain").remove());
+  svg.append("text").attr("class", "chart-title").attr("data-short", `Gap: fossil-fueled minus green (${unitSym()})`)
+    .attr("x", M.left).attr("y", M.top - 9).attr("fill", "currentColor").attr("font-size", 11)
+    .text(`Gap: fossil-fueled minus green (${unitSym()}), whole-area average`);
+  svg.append("line").attr("x1", M.left).attr("x2", w - M.right).attr("y1", y(0)).attr("y2", y(0))
+    .attr("stroke", "rgba(255, 255, 255, 0.35)");
+
+  const clip = addChartClip(spec, svg, M, w, h);
+  const worldLine = svg.append("path").attr("clip-path", clip).attr("d", line(world)).attr("fill", "none")
+    .attr("stroke", WORLD_GRAY).attr("stroke-width", 1.75).attr("stroke-dasharray", "5 4");
+  // Faint areas first, so the picked one is drawn on top.
+  const order = [...areas].sort((a, b) => a.picked - b.picked);
+  const series = svg.append("g").attr("clip-path", clip).selectAll("path").data(order).join("path")
+    .attr("d", (a) => line(a.gaps)).attr("fill", "none")
+    .attr("stroke", "#ff8a73")
+    .attr("stroke-opacity", (a) => (a.picked ? 1 : 0.35))
+    .attr("stroke-width", (a) => (a.picked ? 2.75 : 1.5))
+    .attr("stroke-linejoin", "round").attr("stroke-linecap", "round");
+
+  const marks = drawSplitMarker(svg, x, M, h, splitYear(picked.gaps, years), splitLabel());
+
+  // Labels at the line ends: each area's 2090s gap, and the world's.
+  const endYear = Math.min(years.length - 1, Math.round(domain[1]) - years[0]);
+  const ends = [
+    ...areas.map((a) => ({
+      text: compact ? signed(a.late) : `${a.label} ${signed(a.late)}`,
+      y: y(a.gaps[endYear]), color: "#ff8a73", strong: a.picked, faint: !a.picked,
+    })),
+    { text: `World ${signed(worldGap())}`, y: y(world[endYear]), color: WORLD_GRAY },
+  ].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
+  // Room under the picked label for its "× the world's" line.
+  const pickedAt = ends.findIndex((d) => d.strong);
+  if (!compact && pickedAt >= 0) for (let i = pickedAt + 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + (i === pickedAt + 1 ? 27 : 14));
+  const labels = svg.append("g").selectAll("text").data(ends).join("text")
+    .attr("x", w - M.right + 6).attr("y", (d) => d.y).attr("dy", "0.35em")
+    .attr("fill", (d) => d.color).attr("fill-opacity", (d) => (d.faint ? 0.6 : 1))
+    .attr("font-size", 11).attr("font-weight", (d) => (d.strong ? 800 : 600))
+    .text((d) => d.text);
+  if (!compact && domain[1] >= 2091 && pickedAt >= 0) {
+    marks.push(svg.append("text").attr("x", w - M.right + 6).attr("y", ends[pickedAt].y + 13).attr("dy", "0.35em")
+      .attr("fill", "currentColor").attr("font-size", 10.5).text(timesWorld(picked.late)).node());
+  }
+
+  const rule = svg.append("line").attr("y1", M.top).attr("y2", h - M.bottom)
+    .attr("stroke", "rgba(255, 255, 255, 0.5)").style("display", "none");
+  const hideHover = () => { rule.style("display", "none"); hideMapTooltip(); };
+  const hitArea = svg.append("rect")
+    .attr("x", M.left).attr("y", M.top)
+    .attr("width", Math.max(0, w - M.left - M.right)).attr("height", Math.max(0, h - M.top - M.bottom))
+    .attr("fill", "transparent").style("cursor", "crosshair")
+    .on("pointermove pointerdown", (event) => {
+      if (spec.brushing) return;
+      const year = yearAt(x, d3.pointer(event)[0]);
+      const i = year - years[0];
+      rule.attr("x1", x(year)).attr("x2", x(year)).style("display", null);
+      const rows = areas.map((a) =>
+        `<div class="tt-row"><span style="${a.picked ? "color:#ff8a73;font-weight:700" : ""}">${a.label}</span><strong>${signed(a.gaps[i])}</strong></div>`
+      ).join("");
+      mapTooltip.innerHTML = `
+        <div class="tt-place"><strong>${year}</strong> <span>10-year average</span></div>
+        <div class="tt-sub">Gap (fossil-fueled minus green), averaged over each area</div>
+        ${rows}
+        <div class="tt-row tt-gap"><span style="color:var(--on-dark-muted)">World</span><span>${signed(world[i])}</span></div>`;
+      placeTooltip(event);
+    })
+    .on("pointerleave", hideHover);
+  addYearBrush(spec, svg, x, M, w, h, hitArea, hideHover);
+
+  spec.legend.innerHTML =
+    `<span><i class="swatch" style="color:#ff8a73"></i>${picked.label} (picked)</span>` +
+    `<span><i class="swatch faint" style="color:#ff8a73"></i>The other two areas</span>` +
+    `<span><i class="swatch dashed"></i>World</span>`;
+
+  spec.parts = {
+    series: series.nodes().map((node) => ({ node, length: node.getTotalLength() })),
+    fades: [worldLine.node(), ...labels.nodes(), ...marks],
   };
   updateChartReveal();
 }
@@ -1702,10 +1969,10 @@ function setDryRegion(label) {
   dryLabel = label;
   for (const button of regionButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.region === label));
-    // Show each place's gap on its button, once known.
+    // Show each area's average gap on its button, once known.
     const match = alerts.find((a) => a.label === button.dataset.region);
     const value = button.querySelector(".region-gap");
-    if (match && value) value.textContent = signed(match.gap);
+    if (match?.area && value) value.textContent = signed(match.area.late[HIGH] - match.area.late[LOW]);
   }
   earthDirty = true;
 }
@@ -1713,9 +1980,8 @@ function setDryRegion(label) {
 for (const button of regionButtons) {
   button.addEventListener("click", () => {
     setDryRegion(button.dataset.region);
-    // The chart's lines glide over from the place shown before (see morphChart).
     const spec = charts.find((c) => c.kind === "dry");
-    if (spec) morphChart(spec, spec.drawnCell, dryCell);
+    if (spec) drawChart(spec); // all three areas stay drawn; the picked one turns bold
   });
 }
 
@@ -2060,39 +2326,41 @@ const regionsTraced = () => regionState.regions.length > 0;
 // The region is kept in longitude/latitude, and this flat map is longitude/latitude
 // stretched evenly, so "inside" is the same as inside the outline you see.
 function regionData(points) {
-  const keys = ["ssp126", "ssp245", "ssp585"];
-  const n = warmingData.years.length;
-  const sums = Object.fromEntries(keys.map((k) => [k, new Float64Array(n)]));
-  const late = [0, 0, 0];
   const lons = points.map((p) => p[0]);
   const lats = points.map((p) => p[1]);
   const [lon0, lon1] = d3.extent(lons);
   const [lat0, lat1] = d3.extent(lats);
-  let weight = 0;
-  let count = 0;
+  let inside = warmingData.cells.filter((cell) =>
+    cell.lon >= lon0 && cell.lon <= lon1 && cell.lat >= lat0 && cell.lat <= lat1 &&
+    d3.polygonContains(points, [cell.lon, cell.lat]));
+  if (!inside.length) {
+    // Too small to hold a square's middle: use the square under the region's middle.
+    const middle = gridCell(d3.mean(lats), d3.mean(lons));
+    inside = middle ? [middle] : [];
+  }
+  const average = averageCells(inside);
+  if (!average) return null;
+  const [lon, lat] = middleOf(points);
+  return { ...average, lat, lon, cells: inside };
+}
 
-  const add = (cell) => {
+// The average of some squares, over time and for 2091–2100. Squares get smaller
+// toward the poles, so each counts by its size (cos of latitude).
+function averageCells(cells) {
+  const keys = ["ssp126", "ssp245", "ssp585"];
+  const n = warmingData.years.length;
+  const sums = Object.fromEntries(keys.map((k) => [k, new Float64Array(n)]));
+  const late = [0, 0, 0];
+  let weight = 0;
+  for (const cell of cells) {
     const wgt = Math.cos((cell.lat * Math.PI) / 180);
     for (const k of keys) for (let i = 0; i < n; i++) sums[k][i] += cell[k][i] * wgt;
     for (let s = 0; s < 3; s++) late[s] += cell.late[s] * wgt;
     weight += wgt;
-    count += 1;
-  };
-
-  for (const cell of warmingData.cells) {
-    if (cell.lon < lon0 || cell.lon > lon1 || cell.lat < lat0 || cell.lat > lat1) continue;
-    if (d3.polygonContains(points, [cell.lon, cell.lat])) add(cell);
-  }
-  if (!count) {
-    // Too small to hold a square's middle: use the square under the region's middle.
-    const middle = gridCell(d3.mean(lats), d3.mean(lons));
-    if (middle) add(middle);
   }
   if (!weight) return null;
-
   const average = Object.fromEntries(keys.map((k) => [k, Array.from(sums[k], (v) => v / weight)]));
-  const [lon, lat] = middleOf(points);
-  return { ...average, late: late.map((v) => v / weight), lat, lon, count };
+  return { ...average, late: late.map((v) => v / weight), count: cells.length };
 }
 
 /* ----- Zoom and pan ----- */
@@ -2291,6 +2559,16 @@ const globalGapNow = () => round1(warmingData.global.late[HIGH] - warmingData.gl
 const regionTag = (i) =>
   `<span class="area-tag" style="background:${REGION_COLORS[i]}">${i + 1}</span>`;
 
+// " It's bigger than N% of Earth's surface." (see the histogram on the legend)
+function rankSentence(gap) {
+  const share = shareBelow(gap);
+  if (share == null) return "";
+  const pct = Math.round(share * 100);
+  return pct >= 50
+    ? ` It's bigger than the gap on ${pct}% of Earth's surface.`
+    : ` It's smaller than the gap on ${100 - pct}% of Earth's surface.`;
+}
+
 // The numbers card: one place (three tiles and a sentence), or the traced
 // regions side by side (a small table).
 function renderExploreStats(place, regions) {
@@ -2307,7 +2585,7 @@ function renderExploreStats(place, regions) {
         gap > globalGap * 1.2 ? `That gap is about ${(gap / globalGap).toFixed(1)}× the global gap of ${signed(globalGap)}.` :
         gap < globalGap * 0.8 ? `That gap is smaller than the global gap of ${signed(globalGap)}.` :
         `That gap is close to the global gap of ${signed(globalGap)}.`
-      }</p>`;
+      }${rankSentence(gap)}</p>`;
     return;
   }
 
@@ -2338,17 +2616,52 @@ function renderExploreStats(place, regions) {
     <p class="explore-compare">${sentence}</p>`;
 }
 
+// A traced region's name: the countries covering most of it (by area), or the
+// water at its middle when it holds no land.
+function regionName(data) {
+  if (!countryAt) return `around ${coords(data.lat, data.lon)}`;
+  const byCountry = d3.rollups(
+    data.cells.map((c) => ({ name: countryAt(c.lat, c.lon), w: Math.cos((c.lat * Math.PI) / 180) })).filter((d) => d.name),
+    (v) => d3.sum(v, (d) => d.w), (d) => d.name,
+  ).sort((a, b) => b[1] - a[1]);
+  if (!byCountry.length) return waterAt(data.lat, data.lon) || "Open ocean";
+  const names = byCountry.slice(0, 2).map(([name]) => name);
+  return names.join(", ") + (byCountry.length > 2 ? ` +${byCountry.length - 2} more` : "");
+}
+
+// A region's size, from its squares (each 2.5° × 2°, shrinking toward the poles).
+function regionArea(cells) {
+  const [dLon, dLat] = warmingData.cellSize.map((d) => (d * Math.PI) / 180);
+  const km2 = d3.sum(cells, (c) => 6371 ** 2 * dLon * dLat * Math.cos((c.lat * Math.PI) / 180));
+  return km2 >= 1e6 ? `about ${(km2 / 1e6).toFixed(1)} million km²` : `about ${Math.round(km2 / 1e3).toLocaleString()},000 km²`;
+}
+
+// Ready-made comparisons ("Try:" buttons): two regions each, as [lon, lat] outlines.
+const lonLatBox = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n]];
+const EXPLORE_PRESETS = {
+  "sahara-amazon": [{ name: "Sahara", points: lonLatBox(-12, 16, 32, 30) }, { name: "Amazon", points: lonLatBox(-74, -12, -50, 2) }],
+  "arctic-tropics": [{ name: "Arctic", points: lonLatBox(-179.9, 66.5, 179.9, 85) }, { name: "Tropics", points: lonLatBox(-179.9, -23.4, 179.9, 23.4) }],
+  "europe-us": [{ name: "Europe", points: lonLatBox(-10, 36, 30, 60) }, { name: "Contiguous U.S.", points: lonLatBox(-124, 30, -70, 48) }],
+};
+document.querySelectorAll(".explore-try [data-preset]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const outlines = EXPLORE_PRESETS[button.dataset.preset];
+    if (!outlines || !warmingData) return;
+    regionState.regions = outlines.map(({ name, points }) => ({ name, points, data: regionData(points) })).filter((r) => r.data);
+    resetExploreZoom();
+    renderExplore();
+  });
+});
+
 // Updates the right side, the note and the chart for what is picked now.
 function renderExplore() {
   const regions = regionState.regions;
 
   if (regions.length) {
     setExploreHeading(
-      regions.length === 1 ? "Traced region" : "Region 1 vs 2",
-      regions.map((region, i) =>
-        `${regionTag(i)} around ${coords(region.data.lat, region.data.lon)} · ` +
-        `${region.data.count} square${region.data.count === 1 ? "" : "s"}`
-      ).join("<br>")
+      regions.length === 1 ? (regions[0].name || "Traced region")
+        : regions.every((r) => r.name) ? `${regions[0].name} vs ${regions[1].name}` : "Region 1 vs 2",
+      regions.map((region, i) => `${regionTag(i)} ${region.name || regionName(region.data)} · ${regionArea(region.data.cells)}`).join("<br>")
     );
     renderExploreStats(null, regions);
     // The note follows the newest region's middle.
@@ -2478,7 +2791,9 @@ function drawRegionChart(spec) {
   svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left}, 0)`)
     .call(d3.axisLeft(yAxis).ticks(yTicks).tickFormat((v) => `${v}°`))
     .call((g) => g.select(".domain").remove());
-  svg.append("text").attr("x", M.left).attr("y", M.top - 9).attr("fill", "currentColor").attr("font-size", 11)
+  svg.append("text").attr("class", "chart-title")
+    .attr("data-short", showGap ? `Gap: fossil-fueled minus green (${unitSym()})` : `Warming since 2015–2024 (${unitSym()})`)
+    .attr("x", M.left).attr("y", M.top - 9).attr("fill", "currentColor").attr("font-size", 11)
     .text(showGap
       ? `Gap: fossil-fueled minus green (${unitSym()}), 10-year average over each region`
       : `Warming since 2015–2024 (${unitSym()}), 10-year average over each region`);
@@ -2775,8 +3090,71 @@ function frame(time) {
 function resize() {
   resizeSpace();
   drawCharts(); // before measure(): the charts are part of their slides' layout
+  drawTakeaway();
   measure();
   update();
+}
+
+/* =========================================================
+   Takeaway slide: the gap by 2091–2100 for the world and the story's
+   places. Bars: the average over each whole area. Dots: its hottest square.
+   A dashed line marks the world's gap, so each bar reads as a multiple of it.
+   ========================================================= */
+
+const takeawayBox = document.querySelector(".takeaway-chart");
+const TAKEAWAY_ROWS = ["NW Africa", "Saudi Arabia", "South Africa", "Antarctica"];
+
+function drawTakeaway() {
+  if (!takeawayBox || !alerts || !heat) return;
+  const W = takeawayBox.clientWidth;
+  if (!W) return;
+  const gapOf = (late) => late[HIGH] - late[LOW];
+  const world = worldGap();
+  const rows = [
+    { label: "World", avg: world, hot: null, world: true },
+    ...TAKEAWAY_ROWS.map((label) => {
+      const a = alerts.find((d) => d.label === label);
+      return { label, avg: gapOf(a.area.late), hot: a.gap, group: label === "Antarctica" ? "Pole" : "Dry land" };
+    }),
+  ];
+  const M = { top: 26, right: 90, bottom: 30, left: 104 };
+  const rowH = 40;
+  const H = M.top + rows.length * rowH + M.bottom;
+  const x = d3.scaleLinear([0, toUnit(8)], [M.left, W - M.right]).nice();
+  const X = (v) => x(toUnit(v));
+  const yOf = (i) => M.top + i * rowH + rowH / 2;
+
+  takeawayBox.replaceChildren();
+  const svg = d3.select(takeawayBox).append("svg").attr("width", W).attr("height", H).attr("aria-hidden", "true");
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0, ${H - M.bottom})`)
+    .call(d3.axisBottom(x).ticks(Math.max(3, Math.floor((W - M.left - M.right) / 60))).tickFormat((v) => `${v}°`).tickSizeOuter(0));
+  svg.append("text").attr("x", M.left).attr("y", 12).attr("fill", "currentColor").attr("font-size", 11)
+    .text(`Gap between the roads by 2091–2100 (${unitSym()})`);
+
+  rows.forEach((r, i) => {
+    const y = yOf(i);
+    const g = svg.append("g");
+    g.append("text").attr("x", M.left - 10).attr("y", y).attr("dy", "0.35em").attr("text-anchor", "end")
+      .attr("fill", r.world ? "var(--on-dark)" : "currentColor").attr("font-size", 12.5).attr("font-weight", r.world ? 700 : 600)
+      .text(r.label);
+    g.append("rect").attr("x", X(0)).attr("y", y - 9).attr("height", 18).attr("rx", 3)
+      .attr("width", Math.max(0, X(r.avg) - X(0)))
+      .attr("fill", r.world ? "rgba(200, 210, 225, 0.45)" : heat.color(r.avg));
+    if (r.hot != null) {
+      g.append("line").attr("x1", X(r.avg)).attr("x2", X(r.hot)).attr("y1", y).attr("y2", y)
+        .attr("stroke", "rgba(255, 255, 255, 0.5)").attr("stroke-dasharray", "2 2");
+      g.append("circle").attr("cx", X(r.hot)).attr("cy", y).attr("r", 5.5)
+        .attr("fill", heat.color(r.hot)).attr("stroke", "#fff").attr("stroke-width", 1.5);
+    }
+    const right = r.hot != null ? X(r.hot) + 10 : X(r.avg) + 8;
+    g.append("text").attr("x", right).attr("y", y).attr("dy", "0.35em").attr("fill", "var(--on-dark)")
+      .attr("font-size", 11.5).attr("font-weight", 700)
+      .text(r.world ? signed(r.avg) : `${(r.avg / world).toFixed(1)}×${r.hot != null ? ` · up to ${(r.hot / world).toFixed(1)}×` : ""}`);
+  });
+
+  // The world's gap, carried down as a dashed line to read each bar against.
+  svg.append("line").attr("x1", X(world)).attr("x2", X(world)).attr("y1", M.top + 4).attr("y2", H - M.bottom)
+    .attr("stroke", "rgba(200, 210, 225, 0.7)").attr("stroke-dasharray", "4 4");
 }
 
 /* =========================================================
@@ -2816,6 +3194,7 @@ function setUnit(fahrenheit) {
   if (dryLabel) setDryRegion(dryLabel); // the gaps on its buttons
   if (explorePlace || regionState.regions.length) renderExplore(); // also redraws its chart
   drawCharts();
+  drawTakeaway();
   earthDirty = true; // marker labels
 }
 

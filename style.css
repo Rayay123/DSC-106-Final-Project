@@ -420,6 +420,14 @@ h1, h2 {
   border: 0;
   background: rgba(255, 138, 115, 0.25);
 }
+/* The world's two roads: a gray band edged with dashes */
+.chart-legend .swatch.band.world {
+  box-sizing: border-box;
+  border-top: 1.5px dashed rgba(200, 210, 225, 0.75);
+  border-bottom: 1.5px dashed rgba(200, 210, 225, 0.75);
+  background: rgba(200, 210, 225, 0.13);
+}
+.chart-legend .swatch.faint { opacity: 0.4; border-top-width: 1.5px; }
 
 /* ---------- Slide 5: Fun fact, ice-albedo feedback ---------- */
 
@@ -1277,3 +1285,54 @@ h1, h2 {
   .albedo-figure { width: min(100%, 38vh * 1.5); margin-inline: auto; }   /* picture is 600 × 400 */
   .dry-figure { width: min(100%, 38vh * 1.58); margin-inline: auto; }     /* picture is 600 × 380 */
 }
+
+/* ---------- Your Turn: ready-made comparisons ("Try:" buttons) ---------- */
+
+.explore-head-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+.explore-try {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  color: var(--on-dark-muted);
+  font-size: 0.78rem;
+}
+.explore-try button {
+  padding: 0.22rem 0.7rem;
+  border: 1px solid rgba(180, 191, 205, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.6);
+  color: var(--on-dark);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.explore-try button:hover { border-color: rgba(180, 191, 205, 0.7); background: rgba(139, 92, 246, 0.18); }
+@media (max-width: 900px) {
+  .explore-head-right { align-items: flex-start; }
+  .explore-try { justify-content: flex-start; }
+}
+
+/* ---------- Takeaway slide ---------- */
+
+.slide-takeaway {
+  color: var(--on-dark);
+  overflow-y: auto;
+  place-items: safe center;
+}
+.slide-takeaway .fact-layout { padding-block: 1.5rem; }
+.takeaway-figure { margin: 0; }
+.takeaway-chart { width: 100%; color: var(--on-dark-muted); }
+.takeaway-chart svg { display: block; overflow: visible; }
+.takeaway-chart .axis text { fill: currentColor; font-size: 11px; }
+.takeaway-chart .axis line,
+.takeaway-chart .axis path { stroke: rgba(180, 191, 205, 0.4); }
+
+/* A short source link at the end of a caption (dry-lands slide) */
+.caption-source { color: #9fd3ff; font-size: 0.8em; white-space: nowrap; }

@@ -64,7 +64,9 @@ function alertAreas(countries, countryAt) {
   ];
 }
 
-// Returns one marker per area: { label, cell, gap, side, pick }.
+// Returns one marker per area: { label, cell, gap, side, pick, cells }, where
+// cell is the area's most extreme square and cells are all the area's squares
+// (for the area's average).
 export function findAlerts(cells, countries, countryAt, gapOf) {
   return alertAreas(countries, countryAt).map(({
     label, countries: names, water, test, region, side = "right", pick = "largest",
@@ -75,7 +77,8 @@ export function findAlerts(cells, countries, countryAt, gapOf) {
       names ? (c) => shapes.some((shape) => d3.geoContains(shape, [c.lon, c.lat])) :
       (c) => !countryAt(c.lat, c.lon) && waterAt(c.lat, c.lon) === water;
     const choose = pick === "lowest" ? d3.least : d3.greatest;
-    const cell = choose(cells.filter((c) => region(c) && inArea(c)), gapOf);
-    return { label, cell, gap: gapOf(cell), side, pick };
+    const areaCells = cells.filter((c) => region(c) && inArea(c));
+    const cell = choose(areaCells, gapOf);
+    return { label, cell, gap: gapOf(cell), side, pick, cells: areaCells };
   });
 }
