@@ -304,7 +304,6 @@ h1, h2 {
 .heat-question {
   margin: 1.25rem 0 0;
   font-family: var(--serif);
-  font-style: italic;
   font-size: clamp(1.25rem, 2vw, 1.6rem);
   color: #ffb4a2;
 }
