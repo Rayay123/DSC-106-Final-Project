@@ -401,13 +401,16 @@ function mapSpot() {
 /* Slide 3: once the page rests on it, the alert markers drop onto the map
    one after another. They stay for the slides after it, and lift away again
    (faster) when scrolling back above slide 3.
-   Slide 4: scrolling to it zooms the map into Antarctica, following the
-   scroll like every other transition. */
+   Slide 4: while scrolling to it, the map moves into the slide's small map
+   spot. Once the page rests there, it zooms into Antarctica on its own,
+   slowly enough to read as a zoom (ZOOM_TIME). Scrolling back up zooms out
+   again, faster. */
 const STATEMENT = slides.indexOf(document.querySelector(".slide-statement"));
 const ZOOMED = slides.indexOf(document.querySelector(".slide-antarctica"));
 const DROP_TIME = 0.7;   // seconds for one marker to fall and bounce
 const DROP_GAP = 0.12;   // seconds between one marker and the next
 const ZOOM_K = 3;        // how far to zoom in
+const ZOOM_TIME = 2.4;   // seconds the zoom into Antarctica takes
 
 let sequence = 0;      // seconds into the drop sequence
 let antarctica = null; // the square the zoom heads for (Antarctica's marker)
@@ -434,8 +437,21 @@ function advanceSequence(dt) {
 // How far marker i has dropped (0 = not yet, 1 = landed).
 const markerDrop = (i) => clamp01((sequence - i * DROP_GAP) / DROP_TIME);
 
-// How far the map has zoomed into Antarctica (0 to 1), from the scroll position.
-const zoomAmount = () => ease(clamp01(progress - (ZOOMED - 1)));
+// How far into the zoom (0 to 1): runs forward while the page rests on the
+// Antarctica slide (or past it), and backward, faster, above it.
+let zoomClock = 0;
+
+function advanceZoom(dt) {
+  const reached = progress > ZOOMED - 0.02;
+  const target = reached ? 1 : 0;
+  if (zoomClock === target) return;
+  const step = reduceMotion ? (reached ? 1 : -1) : (reached ? dt : -2.5 * dt) / ZOOM_TIME;
+  zoomClock = clamp01(zoomClock + step);
+  earthDirty = true;
+}
+
+// How far the map has zoomed into Antarctica (0 to 1).
+const zoomAmount = () => ease(zoomClock);
 
 // The zoom on the flat map: k, and the point it zooms toward (kept so the
 // zoomed view never shows past the map's edges).
@@ -2709,6 +2725,7 @@ function frame(time) {
   }
 
   advanceSequence(dt / 1000);
+  advanceZoom(dt / 1000);
   advanceDry(dt / 1000);
   factTick(time);
 
