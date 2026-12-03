@@ -1258,3 +1258,22 @@ h1, h2 {
   .slide-antarctica .chart-legend { margin-top: 0.35rem; font-size: 0.72rem; }
   .slide-antarctica .chart-panel .heat-source { margin-top: 0.3rem; font-size: 0.72rem; }
 }
+
+/* ---------- Fact and "So what?" slides in narrow or short windows ----------
+   In one column, the picture was as wide as the window, so on a narrow window
+   it grew tall enough to push the melt slider off the screen. It is now sized
+   by the window's height too. If the slide still doesn't fit (a very short
+   window), it scrolls instead of cutting anything off; "safe" keeps its top
+   reachable when it overflows. */
+.slide-fact,
+.slide-sowhat {
+  overflow-y: auto;
+  place-items: safe center;
+}
+.slide-fact .fact-layout,
+.slide-sowhat .fact-layout { padding-block: 1.5rem; }
+
+@media (max-width: 860px) {
+  .albedo-figure { width: min(100%, 38vh * 1.5); margin-inline: auto; }   /* picture is 600 × 400 */
+  .dry-figure { width: min(100%, 38vh * 1.58); margin-inline: auto; }     /* picture is 600 × 380 */
+}
