@@ -1603,8 +1603,9 @@ function addYearBrush(spec, svg, x, M, w, h, hitArea, clearHover) {
       if (spec.zoom) zoomChart(spec, null);
     });
 
-  // Top left of the plot, where the lines start low and leave room.
-  const control = svg.append("g").attr("transform", `translate(${M.left + 8}, ${M.top + 6})`);
+  // Top left of the plot, where the lines start low and leave room; set just
+  // below the split marker's label (at M.top + 8) so it doesn't cover it.
+  const control = svg.append("g").attr("transform", `translate(${M.left + 8}, ${M.top + 20})`);
   if (spec.zoom) {
     const label = `Reset zoom (${Math.round(spec.zoom[0])}–${Math.round(spec.zoom[1])})`;
     control.style("cursor", "pointer").on("click", () => zoomChart(spec, null));
