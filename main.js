@@ -1520,7 +1520,10 @@ function morphChart(spec, from, to) {
     drawChart(spec);
     return;
   }
-  const keys = SCENARIOS.map((s) => s.key);
+  // Every list drawChart reads from a place: the yearly series and the 2090s
+  // numbers (late, for the gap bracket). A missing one made drawChart throw on
+  // each frame, which also stopped d3's other timers, such as the map's zoom.
+  const keys = [...SCENARIOS.map((s) => s.key), "late"];
   spec.morphTimer = d3.timer((elapsed) => {
     const t = Math.min(1, elapsed / MORPH_MS);
     if (t < 1) {
@@ -1832,7 +1835,7 @@ function drawChart(spec) {
     `<span><i class="swatch band world"></i>World's two roads and gap</span>`;
 
   spec.parts = {
-    series: series.nodes().map((node) => ({ node, length: node.getTotalLength() })),
+    series: series.nodes().map((node) => ({ node })), // measured only when needed (updateChartReveal)
     fades: [gapBand.node(), worldBand.node(), ...globals.nodes(), ...labels.nodes(), ...marks],
   };
   updateChartReveal();
@@ -1954,7 +1957,7 @@ function drawDryChart(spec) {
     `<span><i class="swatch dashed"></i>World</span>`;
 
   spec.parts = {
-    series: series.nodes().map((node) => ({ node, length: node.getTotalLength() })),
+    series: series.nodes().map((node) => ({ node })), // measured only when needed (updateChartReveal)
     fades: [worldLine.node(), ...labels.nodes(), ...marks],
   };
   updateChartReveal();
@@ -1991,9 +1994,19 @@ function updateChartReveal() {
   for (const spec of charts) {
     if (!spec.parts) continue;
     const reveal = clamp01(progress - (spec.slide - 1));
-    for (const { node, length } of spec.parts.series) {
-      node.style.strokeDasharray = `${length} ${length}`;
-      node.style.strokeDashoffset = String(length * (1 - reveal));
+    for (const part of spec.parts.series) {
+      const { node } = part;
+      if (reveal >= 1) {
+        // Fully drawn: no dash needed, so the line isn't measured. Measuring
+        // (getTotalLength) forces a layout, which made redraws during a
+        // glide between places (and the map's zoom) stutter.
+        node.style.strokeDasharray = "";
+        node.style.strokeDashoffset = "";
+        continue;
+      }
+      part.length ??= node.getTotalLength();
+      node.style.strokeDasharray = `${part.length} ${part.length}`;
+      node.style.strokeDashoffset = String(part.length * (1 - reveal));
     }
     for (const node of spec.parts.fades) node.style.opacity = String(ease(reveal));
   }
@@ -2301,7 +2314,17 @@ const MARKER_HOVER_OPACITY = 0.35;
 // trace: the region being drawn now, in screen points.
 const regionState = { regions: [], trace: null, pointers: new Set() };
 const exploreProjection = d3.geoEquirectangular();
-const explorePath = xctx ? d3.geoPath(exploreProjection, xctx) : null;
+// The country outlines, traced once at scale 1 (longitude/latitude in radians,
+// centered on 0, 0). Each frame only scales and moves this saved path, so
+// zooming doesn't re-project every border point (that made "Jump to" stutter).
+let exploreLand = null;
+function exploreLandPath() {
+  if (!exploreLand) {
+    exploreLand = new Path2D();
+    d3.geoPath(d3.geoEquirectangular().scale(1).translate([0, 0]), exploreLand)(land);
+  }
+  return exploreLand;
+}
 
 // The square at a longitude/latitude.
 function gridCell(lat, lon) {
@@ -2427,11 +2450,13 @@ function drawExplore() {
   xctx.drawImage(heat.image, X - Math.PI * r, Y - (Math.PI / 2) * r, 2 * Math.PI * r, Math.PI * r);
 
   if (land) {
-    xctx.beginPath();
-    explorePath(land);
+    xctx.save();
+    xctx.translate(X, Y);
+    xctx.scale(r, r);
     xctx.strokeStyle = "rgba(15, 20, 28, 0.45)";
-    xctx.lineWidth = t.k > 2 ? 0.9 : 0.6;
-    xctx.stroke();
+    xctx.lineWidth = (t.k > 2 ? 0.9 : 0.6) / r; // in screen pixels, despite the scale
+    xctx.stroke(exploreLandPath());
+    xctx.restore();
   }
 
   // The square under the pointer
@@ -2883,13 +2908,15 @@ function drawRegionChart(spec) {
     ? regionKeys + `<span><i class="swatch dashed" style="color:rgba(200, 210, 225, 0.8)"></i>World</span>`
     : regionKeys + `<span><i class="swatch"></i>Fossil-fueled</span><span><i class="swatch dashed"></i>Green</span>`;
 
-  spec.parts = { series: series.map((node) => ({ node, length: node.getTotalLength() })), fades };
+  spec.parts = { series: series.map((node) => ({ node })), fades }; // measured only when needed (updateChartReveal)
   updateChartReveal();
 }
 
 /* ----- Zooming ----- */
 
-// Zooms in on a place, with a short animation.
+// Zooms in on a place, with a short animation. If the map is already zoomed
+// in, it first zooms out to the whole world, then in on the new place, so you
+// see where the new place is relative to the last one.
 function zoomExploreTo(lat, lon, k = JUMP_ZOOM) {
   const { w, h, s0 } = explore;
   const px = w / 2 + (lon * Math.PI / 180) * s0;
@@ -2897,7 +2924,21 @@ function zoomExploreTo(lat, lon, k = JUMP_ZOOM) {
   const centered = d3.zoomIdentity.translate(w / 2, h / 2).scale(k).translate(-px, -py);
   // Keep the map's edges in view (e.g. near the poles), as dragging does.
   const target = exploreZoom.constrain()(centered, [[0, 0], [w, h]], exploreZoom.translateExtent());
-  d3.select(exploreCanvas).transition().duration(reduceMotion ? 0 : 750).call(exploreZoom.transform, target);
+  const map = d3.select(exploreCanvas);
+  if (reduceMotion) {
+    map.interrupt().call(exploreZoom.transform, target);
+    return;
+  }
+  // A new transition replaces any zoom still running (e.g. a quick second pick).
+  let zoom = map.transition();
+  if (explore.t.k > 1.01) {
+    const OUT_MS = 600;
+    const PAUSE_MS = 120; // a brief pause on the whole world
+    // A chained transition starts when the one before it ends; its delay adds the pause.
+    zoom = zoom.duration(OUT_MS).call(exploreZoom.transform, d3.zoomIdentity)
+      .transition().delay(PAUSE_MS);
+  }
+  zoom.duration(750).call(exploreZoom.transform, target);
 }
 
 function resetExploreZoom() {
